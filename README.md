@@ -18,6 +18,20 @@ Agent、标准 Skill 和 MCP 服务共用这套开发环境。AI 读写实际源
 
 ## 开发启动
 
+Windows 日常使用 **Poros 桌面应用**，在一个原生窗口中开发和试用 Agent。源码启动可以双击仓库根目录的 `Start-Poros.cmd`，或运行：
+
+```sh
+npm start
+```
+
+入口会选择兼容的 Node 24 和锁定的 Electron，准备当前运行/编译镜像、启动数据库与存储、应用迁移，然后在原生窗口中自动登录本机账号。已安装 Docker Desktop 时会在需要时后台启动它；源码启动需要 npm 和 Docker CLI。重复启动聚焦已有窗口，不更换密钥或密码。
+
+本机服务仅监听 `127.0.0.1:8787`。账号、工程、API 配置与发行密钥保存在 `%LOCALAPPDATA%\Poros\ide` 及其专属数据库/存储中；首次管理员登录信息位于该目录的 `owner-login.txt`。启动器不覆盖仓库 `.env` 或其他部署。桌面自行启动的 API 随窗口退出；已运行的后台 API 会被复用并保留。
+
+运行 `npm run ide:build` 生成 `Poros-IDE-Setup-1.0.0.exe`，安装后通过桌面或开始菜单打开。安装包包含 Electron、Node、API、Prisma 和界面，不要求用户安装 Node/npm；仍需可用的 Docker CLI/Linux Engine，首次准备镜像需要网络。安装包目前没有 Windows 代码签名。桌面封装的实测范围见 [桌面交付](docs/IDE_DESKTOP_DELIVERY.md)。排查服务时可运行 `npm run start:backend`，它只准备并启动后台服务。
+
+下面是自行管理 `.env`、服务和运行镜像的源码部署流程；使用 `npm run start:server` 启动服务进程。
+
 需要 Node 24.22.3 和兼容 API 1.47 的 Linux Engine。PostgreSQL/S3 使用本部署的独立配置。
 
 ```sh
@@ -30,7 +44,7 @@ npm run runtime:build
 npm run compiler:build
 npm run build
 npm run db:seed       # 仅开发
-npm start
+npm run start:server
 ```
 
 默认环回地址为 `http://127.0.0.1:8787`。Builder/管理员默认进入 IDE；原企业工作台可从 `?legacy=1` 访问，原业务 API 与历史数据保留。生产、持久目录、迁移与回滚见 [部署说明](docs/DEPLOYMENT.md)。

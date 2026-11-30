@@ -174,7 +174,11 @@ export async function buildDesktopPackage(options) {
     appId: pkg.payload.appId,
     productName: name,
     electronVersion: "45.5.0",
-    electronDist: path.join(root, "desktop", "node_modules", "electron", "dist"),
+    ...((await stat(
+      path.join(root, "desktop", "node_modules", "electron", "dist", "electron.exe"),
+    ).catch(() => null))
+      ? { electronDist: path.join(root, "desktop", "node_modules", "electron", "dist") }
+      : {}),
     directories: { output: artifacts },
     npmRebuild: false,
     files: ["main.cjs", "app-meta.json", "package.json"],
@@ -208,6 +212,10 @@ export async function buildDesktopPackage(options) {
   const configuration = path.join(stage, "builder.json");
   await writeFile(configuration, JSON.stringify(config, null, 2));
   const environment = { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: "false" };
+  if (process.versions.electron) {
+    environment.ELECTRON_RUN_AS_NODE = "1";
+    environment.ELECTRON_NO_ASAR = "1";
+  }
   for (const key of Object.keys(environment))
     if (/^(?:WIN_)?CSC_/.test(key) && key !== "CSC_IDENTITY_AUTO_DISCOVERY")
       delete environment[key];
@@ -242,10 +250,23 @@ export async function buildDesktopPackage(options) {
     "--publish",
     "never",
   ];
+  // yargs treats Electron's Node mode as a packaged application and skips only
+  // argv[0]. Eval has exactly that argument shape; a script entry would leak
+  // cli.js into the positional arguments and prevent the real build. Only the
+  // builder child disables ASAR filesystem virtualization so it can write real
+  // archives; the native IDE keeps its normal ASAR integrity and isolation.
+  const invocation = process.versions.electron
+    ? [
+        "--eval",
+        `process.noAsar=true;require(${JSON.stringify(builderArguments[0])})`,
+        "--",
+        ...builderArguments.slice(1),
+      ]
+    : builderArguments;
   let log = "";
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      log += await run(node, builderArguments, { env: environment, timeoutMs: 300000 });
+      log += await run(node, invocation, { env: environment, timeoutMs: 300000 });
       break;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

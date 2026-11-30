@@ -1,0 +1,37 @@
+{
+  "scope": "Actual Windows Electron IDE; direct source fixture, no model or supplier invocation",
+  "executablePath": "C:\\Users\\lauze\\AppData\\Local\\Programs\\PorosIDE\\Poros.exe",
+  "native": {
+    "packaged": true,
+    "windows": 1,
+    "visible": false,
+    "contextIsolation": true,
+    "sandbox": true,
+    "nodeIntegration": false
+  },
+  "embedded": {
+    "electron": "45.5.0",
+    "node": "24.22.3"
+  },
+  "repeatedNativeLaunchReusesWindow": true,
+  "uiInteraction": "Actual DOM events in a hidden native window; no OS mouse control",
+  "autoLogin": true,
+  "settingsForms": 4,
+  "actualIsolatedCompile": true,
+  "actualPreviewInput": 7,
+  "actualPreviewResult": 21,
+  "mobileAndPcPreview": true,
+  "independentAgentPackagingAvailable": true,
+  "actualAgentInstaller": {
+    "appId": "poros.1f1d9a52c8fdaaad3ed4f386",
+    "bytes": 406196524,
+    "sha256": "eab2633e0c74cca6b8e2a82e9141b79cf68c9b960ce58146eff9c36957b74876",
+    "version": "226743bd90838fb355d3a7d2f7ff92e111d27c13e034ef6851257a78c31727c3",
+    "filename": "poros.1f1d9a52c8fdaaad3ed4f386-Setup-1.0.0.exe",
+    "relativePath": "poros.1f1d9a52c8fdaaad3ed4f386\\226743bd90838fb3\\poros.1f1d9a52c8fdaaad3ed4f386-Setup-1.0.0.exe",
+    "windowsSignatureStatus": "NotSigned"
+  },
+  "ownedApiStoppedOnExit": true,
+  "existingUserServicePreserved": true,
+  "pageErrors": []
+}

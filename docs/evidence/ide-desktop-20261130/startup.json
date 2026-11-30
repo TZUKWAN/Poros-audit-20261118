@@ -1,0 +1,12 @@
+{
+  "scope": "Actual local Windows startup and protected owner login; no model or supplier invocation",
+  "bootstrapNode": "v24.22.3",
+  "healthy": true,
+  "repeatedStartUsesSameProcess": true,
+  "savedKeysAndPasswordPreserved": true,
+  "loginAndLogout": true,
+  "actualIdeRendered": true,
+  "allFourConnectionFormsRendered": true,
+  "viewport": "1366x768",
+  "browserErrors": []
+}

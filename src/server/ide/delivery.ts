@@ -41,17 +41,19 @@ export async function desktopAvailable() {
   return (
     process.platform === "win32" &&
     (await Promise.all(
-      [
-        ".app-runtime/runtime.mjs",
-        "desktop/node_modules/electron/dist/electron.exe",
-        "desktop/node_modules/electron-builder/out/cli/cli.js",
-      ].map((file) =>
-        access(path.resolve(file)).then(
-          () => true,
-          () => false,
-        ),
+      [".app-runtime/runtime.mjs", "desktop/node_modules/electron-builder/out/cli/cli.js"].map(
+        (file) =>
+          access(path.resolve(file)).then(
+            () => true,
+            () => false,
+          ),
       ),
-    ).then((items) => items.every(Boolean)))
+    ).then((items) => items.every(Boolean))) &&
+    (process.env.POROS_DESKTOP_MANAGED === "1" ||
+      (await access(path.resolve("desktop/node_modules/electron/dist/electron.exe")).then(
+        () => true,
+        () => false,
+      )))
   );
 }
 export function installerDirectory(workspaceId: string, jobId: string) {

@@ -15,6 +15,7 @@ export default tseslint.config(
       ".app-runtime/**",
       ".compiler-build/**",
       ".desktop-build*/**",
+      ".ide-desktop-build/**",
       ".poros-workspaces/**",
       ".poros-releases/**",
       "relay/.wrangler/**",

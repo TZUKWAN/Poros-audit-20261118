@@ -8,8 +8,8 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["tests/api/**/*.test.ts"],
-    
+    include: ["tests/api/**/*.test.{ts,mjs}"],
+
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html"],

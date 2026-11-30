@@ -17,10 +17,14 @@ deploy/.env
 .compiler-build/
 .app-runtime/
 .desktop-build/
+.ide-desktop-build/
 .poros-installations/
 .audit/evidence/delivery.json
 .audit/evidence/mobile-*.png
 .audit/evidence/pc/
+.audit/evidence/startup-*/
+.audit/evidence/ide-native-*/
+.audit/evidence/ide-packaged-*/
 
 relay/.dev.vars
 relay/.wrangler/

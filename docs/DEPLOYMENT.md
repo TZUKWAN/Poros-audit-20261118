@@ -1,5 +1,11 @@
 # 部署与启动
 
+Windows 默认使用 Electron 原生 IDE。源码入口为 `npm start` 或根目录 `Start-Poros.cmd`，安装版从桌面/开始菜单的 Poros 打开。启动器使用 `%LOCALAPPDATA%\Poros\ide` 中受保护的持久配置，自动准备实际应用构建、当前 DSH/编译器镜像、PostgreSQL/S3 和迁移。首次创建真实管理员并在本机窗口中自动登录，登录信息只写入该目录的 `owner-login.txt`。API 仅监听环回 8787；本机部署的数据库/S3 端口为 55502/59070。重复打开聚焦同一桌面实例，保留账号、配置和工程。
+
+安装包通过 `npm run ide:build` 生成，内含锁定的 Electron 45.5.0/Node 24.22.3、预构建 API/UI、Prisma 客户端/迁移引擎和真实运行/编译镜像构建源。安装版不依赖宿主 Node/npm，仍需要可用的 Docker CLI/Linux Engine；已安装 Docker Desktop 时可自动后台启动，不自动更改 WSL 或 Docker 容器模式。首次准备镜像需要网络。当前安装器未作 Windows 代码签名，完整验证范围见 [桌面交付](IDE_DESKTOP_DELIVERY.md)。
+
+桌面新建的 API 在原生主进程中运行，关窗时关闭 API 和数据库连接；专属数据库/S3 容器与持久卷保留。若此前用 `npm run start:backend` 启动了后台服务，桌面复用它，关窗不停止后台服务。`start:backend` 可用于诊断或独立后台运行，不会打开浏览器。源码构建和运行镜像按内容摘要缓存；已有 `.env` 与其他部署数据不覆盖。以下为自行管理配置与服务的部署方式，使用 `npm run start:server` 或 `npm run start:prod`。
+
 Node 24.22.3（`.node-version` / CI / Dockerfile），DSH 0.2.2-rc.1，PostgreSQL 17，SeaweedFS 3.85。API `127.0.0.1:8787`、数据库 55432、S3 59000，默认仅环回。
 
 ```sh
@@ -12,12 +18,12 @@ npm run runtime:build
 npm run compiler:build
 npm run build
 npm run db:seed  # 仅开发
-npm start
+npm run start:server
 ```
 
 Compose 显式读取 `.env`；CI 用环境变量。SeaweedFS 使用 `-s3.config` 身份，无匿名账户；3.85 仅设置 AWS 环境变量经实测不足以拒绝匿名。S3 密钥使用随机字母/数字/下划线/连字符，避免 JSON 插值歧义。认证升级保留具名数据卷，真实部署禁止 `down -v`。
 
-`Dockerfile.dsh` 支持从零构建。若 Docker Hub 不可达且已有已验证的 `poros/dsh:0.2.2-rc.1`，可用 `docker build -f deploy/Dockerfile.runtime -t poros/dsh:0.2.2-rc.1-audit .` 叠加本机测试修复层；离线层现在强制验证 Node 24.22.3、DSH 0.2.2-rc.1 和桥协议 2；版本不符会拒绝构建。完整 CI 从固定 Dockerfile 构建。Compose dsh 是隔离测试模板，实际任务不使用其共享卷。
+`Dockerfile.dsh` 支持从零构建。若 Docker Hub 不可达且已有已验证的 `poros/dsh:0.2.2-rc.1`，可用 `docker build -f deploy/Dockerfile.runtime -t poros/dsh:0.2.2-rc.1-audit .` 叠加本机测试修复层；离线层现在强制验证 Node 24.22.3、DSH 0.2.2-rc.1 和桥协议 3；版本不符会拒绝构建。完整 CI 从固定 Dockerfile 构建。Compose dsh 是隔离测试模板，实际任务不使用其共享卷。
 
 ## 真实模型与生产
 
