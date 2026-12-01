@@ -29,6 +29,7 @@ type Configuration = {
 };
 export function IdeSettings({
   open,
+  modelOnly,
   onOpenChange,
   data,
   onRefresh,
@@ -38,6 +39,7 @@ export function IdeSettings({
   onLogout,
 }: {
   open: boolean;
+  modelOnly: boolean;
   onOpenChange: (open: boolean) => void;
   data: Details | null;
   onRefresh: () => Promise<void>;
@@ -65,13 +67,13 @@ export function IdeSettings({
   };
   useEffect(() => {
     setConfig(null);
-    if (open && id) {
+    if (open && id && !modelOnly) {
       void reload();
       void api<{ windows: boolean }>("GET", "/api/ide/delivery").then((r) => {
         if (r.ok) setDesktop(r.body.windows);
       });
     }
-  }, [id, open]);
+  }, [id, open, modelOnly]);
   const save = async (change: Partial<Workspace["settings"]>) => {
     const r = await api("PUT", "/api/ide/workspaces/" + id + "/settings", {
       ...config?.settings,
@@ -90,7 +92,7 @@ export function IdeSettings({
         <Dialog.Overlay className="ide-overlay" />
         <Dialog.Content className="ide-settings" aria-describedby="ide-settings-description">
           <div className="ide-row">
-            <Dialog.Title>设置</Dialog.Title>
+            <Dialog.Title>{modelOnly ? "连接开发模型" : "设置"}</Dialog.Title>
             <Dialog.Close asChild>
               <Button variant="ghost" aria-label="关闭设置">
                 关闭
@@ -98,29 +100,35 @@ export function IdeSettings({
             </Dialog.Close>
           </div>
           <Dialog.Description id="ide-settings-description" className="ide-muted">
-            凭证加密保存在服务端，当前工程的运行权限单独管理。
+            {modelOnly
+              ? "填写模型的 API 地址、模型 ID 和密钥。保存后点「测试连接」，通过后回到对话发送需求。"
+              : "凭证加密保存在服务端，当前工程的运行权限单独管理。"}
           </Dialog.Description>
-          <div className="ide-segment" role="tablist" aria-label="设置分类">
-            {[
-              ["developer", "开发与连接"],
-              ["agent", "当前工程"],
-            ].map(([key, label]) => (
-              <button
-                key={key}
-                role="tab"
-                aria-selected={section === key}
-                onClick={() => setSection(key!)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {error && (
+          {!modelOnly && (
+            <div className="ide-segment" role="tablist" aria-label="设置分类">
+              {[
+                ["developer", "开发与连接"],
+                ["agent", "当前工程"],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  role="tab"
+                  aria-selected={section === key}
+                  onClick={() => setSection(key!)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {!modelOnly && error && (
             <p role="alert" className="ide-error">
               {error}
             </p>
           )}
-          {section === "developer" ? (
+          {modelOnly ? (
+            <IntegrationsView context="ide" providers={["model"]} showIntro={false} />
+          ) : section === "developer" ? (
             <>
               <IntegrationsView context="ide" />
               <div className="ide-row">

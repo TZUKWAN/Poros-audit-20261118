@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Badge, Button, Card, Input } from "../ui.js";
 
-const settingsPath = "/api/settings/integrations";
+export const personalSettingsPath = "/api/settings/integrations";
 const definitions = [
   {
     provider: "model",
@@ -54,11 +54,13 @@ type Item = { title: string; snippet?: string; url?: string };
 export default function IntegrationsView({
   providers,
   context,
+  showIntro = true,
   request = api,
-  endpointBase = settingsPath,
+  endpointBase = personalSettingsPath,
 }: {
   providers?: string[];
   context?: "ide" | "app";
+  showIntro?: boolean;
   request?: typeof api;
   endpointBase?: string;
 } = {}) {
@@ -77,21 +79,23 @@ export default function IntegrationsView({
 
   return (
     <div className="space-y-4">
-      <Card>
-        <h2 className="font-semibold">{context === "app" ? "当前软件连接" : "个人集成设置"}</h2>
-        <p className="mt-1 text-sm text-[#5c5a55]">
-          {context === "app"
-            ? "凭证只保存在当前软件安装端。保存后可测试实际连接。"
-            : "凭证仅用于当前组织下的您的账号。保存后可测试实际连接。"}
-        </p>
-        {state && !context && (
-          <p className="mt-2 text-xs text-[#5c5a55]">
-            {state.runtime === "dsh" ? "DSH 独立运行容器" : "开发网关"}
-            {state.modelMode === "SIMULATION" ? " · 模拟环境 · 测试模型" : " · 已配置模型通道"}
-            {state.builtinModel ? " · 部署模型 " + state.builtinModel : ""}
+      {showIntro && (
+        <Card>
+          <h2 className="font-semibold">{context === "app" ? "当前软件连接" : "个人集成设置"}</h2>
+          <p className="mt-1 text-sm text-[#5c5a55]">
+            {context === "app"
+              ? "凭证只保存在当前软件安装端。保存后可测试实际连接。"
+              : "凭证仅用于当前组织下的您的账号。保存后可测试实际连接。"}
           </p>
-        )}
-      </Card>
+          {state && !context && (
+            <p className="mt-2 text-xs text-[#5c5a55]">
+              {state.runtime === "dsh" ? "DSH 独立运行容器" : "开发网关"}
+              {state.modelMode === "SIMULATION" ? " · 模拟环境 · 测试模型" : " · 已配置模型通道"}
+              {state.builtinModel ? " · 部署模型 " + state.builtinModel : ""}
+            </p>
+          )}
+        </Card>
+      )}
       {error && (
         <p role="alert">
           {error}{" "}

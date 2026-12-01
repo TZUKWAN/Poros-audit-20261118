@@ -25,6 +25,7 @@ deploy/.env
 .audit/evidence/startup-*/
 .audit/evidence/ide-native-*/
 .audit/evidence/ide-packaged-*/
+.audit/evidence/onboarding-*/
 
 relay/.dev.vars
 relay/.wrangler/

@@ -285,18 +285,6 @@
   line-height: 1.8;
   color: #938e84;
 }
-.ide-empty-mark {
-  font-size: 34px;
-  font-weight: 600;
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  background: #e6e2d9;
-  color: #aaa295;
-  border-radius: 18px;
-  margin: 0 auto 18px;
-}
 .ide-empty h2 {
   font-size: 19px;
   color: #777166;

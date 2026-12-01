@@ -91,9 +91,11 @@ export function Preview({
               </button>
             </div>
           )}
-          <Button variant="ghost" onClick={onSource} disabled={!data}>
-            代码
-          </Button>
+          {data && (
+            <Button variant="ghost" onClick={onSource}>
+              代码
+            </Button>
+          )}
         </div>
       </div>
       {error && (
@@ -162,21 +164,9 @@ export function Preview({
           </div>
         ) : !frame ? (
           <div className="ide-empty">
-            <div className="ide-empty-mark">P</div>
-            <h2>
-              这里是你的{" "}
-              {data?.workspace.kind === "SKILL"
-                ? "技能"
-                : data?.workspace.kind === "MCP"
-                  ? "MCP"
-                  : "Agent"}
-            </h2>
-            <p>
-              {data
-                ? "在左侧描述需求，开发助手会修改真实工程。构建成功后，直接在这里试用。"
-                : "从左侧描述你要开发的 Agent 开始。"}
-            </p>
-            {data && (
+            <h2>{hasUi ? "正在打开试用界面…" : "做好后，在这里试用"}</h2>
+            {!hasUi && <p>有可运行的版本后，这里会显示它的界面。可切换电脑和手机尺寸。</p>}
+            {data && !hasUi && (
               <Button variant="ghost" onClick={onBuild}>
                 构建当前工程
               </Button>

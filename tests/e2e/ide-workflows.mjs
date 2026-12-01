@@ -137,56 +137,27 @@ try {
   await page.getByLabel("密码", { exact: true }).fill("builder-pass-123");
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await page.getByLabel("开发要求").waitFor();
+  assert.equal(await page.title(), "Poros · Agent 开发");
+  await page.getByRole("heading", { name: "做好后，在这里试用", exact: true }).waitFor();
+  await page
+    .getByRole("button", { name: "试试这个需求：把会议记录变成待办清单", exact: true })
+    .click();
+  assert.match(await page.getByLabel("开发要求").inputValue(), /会议记录/);
   const prompt = "开发真实乘法 Agent，保留可用界面并验证 7 乘 3。";
   await page.getByLabel("开发要求").fill(prompt);
-  await page.getByRole("button", { name: "发送", exact: true }).click();
-  await page.getByRole("dialog").waitFor();
+  await page.getByRole("button", { name: "连接模型", exact: true }).click();
+  const modelDialog = page.getByRole("dialog", { name: "连接开发模型" });
+  await modelDialog.waitFor();
+  assert.equal(await modelDialog.getByText("Kdocs 金山文档", { exact: true }).count(), 0);
   assert.equal(await page.getByLabel("开发要求").inputValue(), prompt);
-  const workspaces = (
-    await app.inject({ method: "GET", url: "/api/ide/workspaces", headers: authorization })
-  ).json().workspaces;
-  assert.equal(workspaces.length, 1);
-  const id = workspaces[0].id,
-    detail = (
-      await app.inject({ method: "GET", url: "/api/ide/workspaces/" + id, headers: authorization })
-    ).json();
-  const wrong = {
-    ...detail.files,
-    "agent.ts": 'const bad:number="bad";export default()=>bad;',
-    "tests/cases.json": JSON.stringify([{ name: "actual multiply", input: 7, expected: 21 }]),
-  };
-  wrong["poros.json"] = JSON.stringify({
-    ...JSON.parse(wrong["poros.json"]),
-    tests: "tests/cases.json",
-  });
-  calls = [
-    { name: "workspace_read", arguments: { path: "poros.json", offset: "0" } },
-    {
-      name: "workspace_patch",
-      arguments: {
-        expectedDigest: detail.workspace.sourceDigest,
-        files: JSON.stringify({
-          "agent.ts": wrong["agent.ts"],
-          "poros.json": wrong["poros.json"],
-          "tests/cases.json": wrong["tests/cases.json"],
-        }),
-      },
-    },
-    { name: "workspace_build", arguments: {} },
-    {
-      name: "workspace_patch",
-      arguments: {
-        expectedDigest: sourceDigest(wrong),
-        files: JSON.stringify({
-          "agent.ts":
-            'import {defineAgent} from "@poros/sdk";export default defineAgent(input=>Number(input)*3);',
-        }),
-      },
-    },
-    { name: "workspace_build", arguments: {} },
-    { name: "workspace_test", arguments: {} },
-  ];
-  const model = page.getByRole("heading", { name: "大模型 API", exact: true }).locator("../..");
+  const listWorkspaces = async () =>
+    (await app.inject({ method: "GET", url: "/api/ide/workspaces", headers: authorization })).json()
+      .workspaces;
+  assert.equal((await listWorkspaces()).length, 0, "Model setup must not create an empty project");
+  await page.screenshot({ path: path.join(evidence, "first-model-setup.png"), fullPage: true });
+  const model = modelDialog
+    .getByRole("heading", { name: "大模型 API", exact: true })
+    .locator("../..");
   await model.getByLabel("API Base URL").fill(baseModel);
   await model.getByLabel("模型 ID").fill("ide-wire-contract-fixture");
   await model.getByLabel("模型 API Key").fill(key);
@@ -197,7 +168,8 @@ try {
   assert.equal(await model.getByLabel("模型 API Key").inputValue(), "");
   await page.getByRole("button", { name: "关闭设置", exact: true }).click();
   assert.equal(await page.getByLabel("开发要求").inputValue(), prompt);
-  let lostDevelopmentReceipt = false;
+  let lostDevelopmentReceipt = false,
+    id;
   await page.route("**/api/ide/workspaces/*/jobs", async (route) => {
     if (
       route.request().method() === "POST" &&
@@ -205,6 +177,52 @@ try {
       !lostDevelopmentReceipt
     ) {
       lostDevelopmentReceipt = true;
+      const workspaces = await listWorkspaces();
+      assert.equal(workspaces.length, 1, "Sending the first verified prompt creates one project");
+      id = workspaces[0].id;
+      const detail = (
+        await app.inject({
+          method: "GET",
+          url: "/api/ide/workspaces/" + id,
+          headers: authorization,
+        })
+      ).json();
+      const wrong = {
+        ...detail.files,
+        "agent.ts": 'const bad:number="bad";export default()=>bad;',
+        "tests/cases.json": JSON.stringify([{ name: "actual multiply", input: 7, expected: 21 }]),
+      };
+      wrong["poros.json"] = JSON.stringify({
+        ...JSON.parse(wrong["poros.json"]),
+        tests: "tests/cases.json",
+      });
+      calls = [
+        { name: "workspace_read", arguments: { path: "poros.json", offset: "0" } },
+        {
+          name: "workspace_patch",
+          arguments: {
+            expectedDigest: detail.workspace.sourceDigest,
+            files: JSON.stringify({
+              "agent.ts": wrong["agent.ts"],
+              "poros.json": wrong["poros.json"],
+              "tests/cases.json": wrong["tests/cases.json"],
+            }),
+          },
+        },
+        { name: "workspace_build", arguments: {} },
+        {
+          name: "workspace_patch",
+          arguments: {
+            expectedDigest: sourceDigest(wrong),
+            files: JSON.stringify({
+              "agent.ts":
+                'import {defineAgent} from "@poros/sdk";export default defineAgent(input=>Number(input)*3);',
+            }),
+          },
+        },
+        { name: "workspace_build", arguments: {} },
+        { name: "workspace_test", arguments: {} },
+      ];
       const actual = await route.fetch();
       assert.equal(actual.status(), 202);
       await route.abort("failed");
@@ -215,6 +233,7 @@ try {
     .getByText("Explicit MODEL protocol fixture completed.", { exact: false })
     .waitFor({ timeout: 120000 });
   assert.equal(lostDevelopmentReceipt, true);
+  assert.ok(id);
   await page.reload();
   await page.getByLabel("开发要求").waitFor();
   assert.equal(await page.getByLabel("开发要求").inputValue(), prompt);

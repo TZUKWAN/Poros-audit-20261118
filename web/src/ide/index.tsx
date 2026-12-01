@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { OrgInfo } from "../api.js";
+import { api, type OrgInfo } from "../api.js";
 import { Badge, Button, Dialog, DialogClose, Input, Select, Textarea } from "../ui.js";
+import { personalSettingsPath, type SettingsBody } from "../views/integrations.js";
 import { IdeSettings } from "./settings.js";
 import { Preview, type Trial } from "./preview.js";
 import { JobDetails, SourceEditor } from "./source.js";
 import { activeJob, jobLabel, kindLabel, type Job, type Kind } from "./types.js";
 import { useIde } from "./use-ide.js";
 import "./style.css";
+
+async function hasDevelopmentModel() {
+  const result = await api<SettingsBody>("GET", personalSettingsPath);
+  if (!result.ok) throw new Error(result.body.error || "读取模型连接失败，请重试");
+  return result.body.connections.some(
+    (connection) => connection.provider === "model" && connection.verified,
+  );
+}
 
 export default function IdeView({
   auth,
@@ -19,7 +28,9 @@ export default function IdeView({
     ide = useIde(owner);
   const [draft, setDraft] = useState(""),
     [error, setError] = useState("");
-  const [settings, setSettings] = useState(false),
+  const [settings, setSettings] = useState<"all" | "model" | null>(null),
+    [modelReady, setModelReady] = useState<boolean | null>(null),
+    [sendingPrompt, setSendingPrompt] = useState(false),
     [source, setSource] = useState<{ path?: string } | null>(null),
     [trace, setTrace] = useState<Job | null>(null);
   const [newKind, setNewKind] = useState<Kind | null>(null),
@@ -34,11 +45,35 @@ export default function IdeView({
     reject: (error: Error) => void;
   } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null),
+    promptInput = useRef<HTMLTextAreaElement>(null),
+    submittingPrompt = useRef(false),
     layout = useRef<HTMLDivElement>(null),
     scrollEnd = useRef<HTMLDivElement>(null);
   const draftKey = "poros-ide-draft:" + owner + ":" + (ide.id || "new");
   const currentDraftKey = useRef(draftKey);
   currentDraftKey.current = draftKey;
+  useEffect(() => {
+    const title = document.title;
+    document.title = "Poros · Agent 开发";
+    return () => {
+      document.title = title;
+    };
+  }, []);
+  useEffect(() => {
+    if (settings) return;
+    let current = true;
+    void hasDevelopmentModel().then(
+      (verified) => {
+        if (current) setModelReady(verified);
+      },
+      () => {
+        if (current) setModelReady(null);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [owner, settings]);
   useEffect(() => {
     try {
       setDraft(sessionStorage.getItem(draftKey) || "");
@@ -59,14 +94,15 @@ export default function IdeView({
     },
     [],
   );
-  const updateDraft = (value: string) => {
-    setDraft(value);
+  const saveDraft = (key: string, value: string) => {
+    if (currentDraftKey.current === key) setDraft(value);
     try {
-      sessionStorage.setItem(currentDraftKey.current, value);
+      sessionStorage.setItem(key, value);
     } catch {
       /* Draft remains in this window. */
     }
   };
+  const updateDraft = (value: string) => saveDraft(currentDraftKey.current, value);
   const data = ide.data,
     developing = data?.jobs.find((j) => j.kind === "DEVELOP" && activeJob(j));
   const sourceBusy = data?.jobs.some(
@@ -89,27 +125,46 @@ export default function IdeView({
     }
   };
   const send = async () => {
-    if (!draft.trim() || ide.sending || sourceBusy) return;
+    if (submittingPrompt.current || ide.sending || sourceBusy) return;
+    if (modelReady === false) {
+      setSettings("model");
+      return;
+    }
     const prompt = draft.trim();
+    if (!prompt || (ide.id && !data)) return;
+    submittingPrompt.current = true;
+    setSendingPrompt(true);
     setError("");
+    let promptKey = currentDraftKey.current;
     try {
       let workspace = data?.workspace;
       if (!workspace) {
-        workspace = await ide.create(prompt.slice(0, 45), "AGENT");
-        try {
-          sessionStorage.setItem("poros-ide-draft:" + owner + ":" + workspace.id, prompt);
-        } catch {
-          /* Optional persistence. */
+        // The first prompt should only create a project after model setup.
+        const verified = await hasDevelopmentModel();
+        setModelReady(verified);
+        if (!verified) {
+          setSettings("model");
+          return;
         }
-        setDraft(prompt);
+        workspace = await ide.create(prompt.slice(0, 45), "AGENT");
+        const projectKey = "poros-ide-draft:" + owner + ":" + workspace.id;
+        saveDraft(projectKey, prompt);
+        saveDraft(promptKey, "");
+        promptKey = projectKey;
       }
       await ide.submit("DEVELOP", { prompt }, undefined, workspace);
-      updateDraft("");
+      saveDraft(promptKey, "");
     } catch (e) {
       const message = e instanceof Error ? e.message : "发送失败";
       setError(message);
-      updateDraft(prompt);
-      if (/模型|连接|配置/.test(message)) setSettings(true);
+      saveDraft(promptKey, prompt);
+      if (message.includes("配置并验证模型连接")) {
+        setModelReady(false);
+        setSettings("model");
+      }
+    } finally {
+      submittingPrompt.current = false;
+      setSendingPrompt(false);
     }
   };
   const run: Trial = async (kind, input, buildId) => {
@@ -140,12 +195,12 @@ export default function IdeView({
     });
   const customize = (text: string) => {
     updateDraft(text + "\n");
-    setSettings(false);
+    setSettings(null);
     setTab("chat");
   };
   const test = (name: string, kind: "SKILL_TEST" | "MCP_TEST") => {
     setTarget({ name, kind });
-    setSettings(false);
+    setSettings(null);
     setTab("preview");
   };
   return (
@@ -158,6 +213,7 @@ export default function IdeView({
         <Select
           aria-label="当前工程"
           value={ide.id}
+          disabled={sendingPrompt}
           onChange={(e) => {
             const value = e.target.value;
             if (value.startsWith("new:")) {
@@ -167,7 +223,7 @@ export default function IdeView({
           }}
         >
           <option value="" disabled>
-            选择工程
+            {ide.workspaces.length ? "选择工程" : "第一个 Agent"}
           </option>
           {ide.workspaces.map((w) => (
             <option key={w.id} value={w.id}>
@@ -180,7 +236,7 @@ export default function IdeView({
             <option value="new:MCP">＋ MCP 服务</option>
           </optgroup>
         </Select>
-        <Button variant="ghost" onClick={() => setSettings(true)}>
+        <Button variant="ghost" onClick={() => setSettings("all")}>
           设置
         </Button>
       </header>
@@ -210,36 +266,24 @@ export default function IdeView({
                     ? "这个 MCP 要连接什么系统？"
                     : data?.workspace.kind === "SKILL"
                       ? "你要定制什么技能？"
-                      : "你想做一个什么 Agent？"}
+                      : "你想做一个什么工具？"}
                 </h1>
-                <p>说清它帮谁、处理什么材料、最后交付什么。开发助手会改代码，右边可以直接试用。</p>
-                <div className="ide-welcome-options">
-                  <button
-                    onClick={() =>
-                      updateDraft(
-                        "开发一个客户资料整理 Agent，读取我提供的材料，提取客户信息并输出可核对的结构化结果。",
-                      )
-                    }
-                  >
-                    从一个实际任务开始
-                  </button>
-                  <button
-                    onClick={() => {
-                      setNewKind("SKILL");
-                      setName("");
-                    }}
-                  >
-                    定制一个技能
-                  </button>
-                  <button
-                    onClick={() => {
-                      setNewKind("MCP");
-                      setName("");
-                    }}
-                  >
-                    开发 MCP 工具
-                  </button>
-                </div>
+                <p>在下面写一句需求。做好可运行的版本后，就能在右边试用。</p>
+                {(!data || data.workspace.kind === "AGENT") && !draft.trim() && (
+                  <div className="ide-welcome-options">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateDraft(
+                          "做一个会议记录整理工具。输入一段会议记录，输出待办事项、负责人和截止日期。",
+                        );
+                        promptInput.current?.focus();
+                      }}
+                    >
+                      试试这个需求：把会议记录变成待办清单
+                    </button>
+                  </div>
+                )}
               </div>
             )}
             {chat.map((job) => (
@@ -287,11 +331,16 @@ export default function IdeView({
                 {error || ide.error}
               </p>
             )}
+            {modelReady === false && (
+              <p className="ide-muted">连接一个模型后，Poros 才能根据你的需求开发。</p>
+            )}
             <Textarea
+              ref={promptInput}
               aria-label="开发要求"
-              placeholder="描述需求，或说说哪里需要修改…"
+              placeholder={data ? "说说还想加什么，或哪里需要修改…" : "用一句话说明你想做什么…"}
               value={draft}
               rows={4}
+              readOnly={sendingPrompt}
               onChange={(e) => updateDraft(e.target.value)}
               onKeyDown={(e) => {
                 if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -302,17 +351,19 @@ export default function IdeView({
             />
             <div className="ide-composer-actions">
               <div className="ide-actions">
-                <button
-                  className="ide-text-button"
-                  onClick={() => fileInput.current?.click()}
-                  disabled={!data || Boolean(sourceBusy)}
-                >
-                  添加材料
-                </button>
                 {data && (
                   <button
                     className="ide-text-button"
-                    disabled={Boolean(sourceBusy)}
+                    onClick={() => fileInput.current?.click()}
+                    disabled={sendingPrompt || Boolean(sourceBusy)}
+                  >
+                    添加材料
+                  </button>
+                )}
+                {data && (
+                  <button
+                    className="ide-text-button"
+                    disabled={sendingPrompt || Boolean(sourceBusy)}
                     onClick={build}
                   >
                     构建
@@ -321,7 +372,7 @@ export default function IdeView({
                 {data && (
                   <button
                     className="ide-text-button"
-                    disabled={Boolean(sourceBusy)}
+                    disabled={sendingPrompt || Boolean(sourceBusy)}
                     onClick={() =>
                       void invoke(async () => {
                         const job = await ide.submit("TEST", {});
@@ -339,10 +390,19 @@ export default function IdeView({
                 </Button>
               ) : (
                 <Button
-                  disabled={!draft.trim() || ide.sending || Boolean(sourceBusy)}
+                  disabled={
+                    sendingPrompt ||
+                    ide.sending ||
+                    Boolean(sourceBusy) ||
+                    (modelReady !== false && (!draft.trim() || Boolean(ide.id && !data)))
+                  }
                   onClick={() => void send()}
                 >
-                  {ide.sending ? "提交中…" : "发送"}
+                  {sendingPrompt || ide.sending
+                    ? "提交中…"
+                    : modelReady === false
+                      ? "连接模型"
+                      : "发送"}
                 </Button>
               )}
             </div>
@@ -414,14 +474,17 @@ export default function IdeView({
         />
       </div>
       <IdeSettings
-        open={settings}
-        onOpenChange={setSettings}
+        open={settings !== null}
+        modelOnly={settings === "model"}
+        onOpenChange={(open) => {
+          if (!open) setSettings(null);
+        }}
         data={data}
         onRefresh={ide.refresh}
         onCustomize={customize}
         onTest={test}
         onSource={(path) => {
-          setSettings(false);
+          setSettings(null);
           setSource({ path });
         }}
         onLogout={() => void invoke(onLogout)}
