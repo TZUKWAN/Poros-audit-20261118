@@ -4,10 +4,12 @@ import { spawn, execFileSync } from "node:child_process";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { mkdir, appendFile } from "node:fs/promises";
 import assert from "node:assert/strict";
+import path from "node:path";
 import { chromium } from "playwright-core";
 import { createTestModel } from "../../scripts/poros-test-model.mjs";
 import { runPcWorkflows } from "./pc-workflows.mjs";
 const pcOnly = process.argv.includes("--pc");
+const evidence = process.env.POROS_PC_EVIDENCE || ".audit/evidence/pc";
 const database = "poros_e2e_" + randomUUID().replaceAll("-", ""),
   url = new URL(
     process.env.DATABASE_URL ||
@@ -256,7 +258,8 @@ try {
     await employeePage.getByRole("button", { name: "开始工作", exact: true }).click();
     await employeePage.getByText("正在等待独立审批", { exact: false }).waitFor();
     await employeePage.locator("summary").filter({ hasText: "查看执行过程与证据" }).click();
-    await reviewPage.getByRole("tab", { name: "审批与规则" }).click();
+    await reviewPage.getByRole("button", { name: "更多", exact: true }).click();
+    await reviewPage.getByRole("button", { name: "审批与规则", exact: true }).click();
     await reviewPage.getByRole("button", { name: "刷新", exact: true }).click();
     await reviewPage.getByRole("button", { name: "批准", exact: true }).click();
     const toolResult = employeePage.getByText("dsh.tool_result", { exact: true });
@@ -265,16 +268,16 @@ try {
     await employeePage.getByText("已结束", { exact: true }).waitFor();
     assert.equal(await employeePage.getByText("正在等待独立审批", { exact: false }).count(), 0);
     assert.equal(await employeePage.getByRole("button", { name: "取消", exact: true }).count(), 0);
-    await mkdir(".audit/evidence", { recursive: true });
+    await mkdir(evidence, { recursive: true });
     const screenshot = await employeePage.screenshot({
-      path: ".audit/evidence/workspace.png",
+      path: path.join(evidence, "workspace.png"),
       fullPage: true,
     });
     await employeePage.getByRole("button", { name: "新建工作", exact: true }).click();
     await employeePage.getByLabel("Agent", { exact: true }).selectOption(agentId);
     assert.equal(await employeePage.getByRole("checkbox").isChecked(), false);
     assert.equal(await employeePage.getByLabel("任务", { exact: true }).inputValue(), "");
-    await employeePage.getByRole("tab", { name: "设置", exact: true }).click();
+    await employeePage.getByRole("button", { name: "设置", exact: true }).click();
     await employeePage.getByText("未配置", { exact: false }).first().waitFor();
     const mobile = await browser.newContext({
       viewport: { width: 390, height: 844 },
@@ -285,14 +288,32 @@ try {
     const phone = await mobile.newPage();
     phone.on("pageerror", (e) => errors.push(e.message));
     await uiLogin(phone, "employee");
+    await phone.getByRole("button", { name: "最近工作", exact: true }).click();
     await phone.getByRole("button", { name: /浏览器真实工作台执行检查/ }).click();
+    await phone.getByRole("main", { name: "工作对话" }).waitFor();
+    await phone.getByRole("button", { name: "成果", exact: true }).click();
+    const mobileResult = phone.getByRole("complementary", { name: "工作成果" });
+    await mobileResult.waitFor();
+    assert.equal(await phone.getByLabel("任务", { exact: true }).isVisible(), false);
     await phone.locator("summary").filter({ hasText: "查看执行过程与证据" }).click();
-    await phone.getByText("dsh.tool_result", { exact: true }).waitFor({ timeout: 20000 });
-    await phone.getByRole("tab", { name: "设置", exact: true }).click();
-    await phone.getByRole("heading", { name: "个人集成设置" }).waitFor();
-    for (const name of ["大模型 API", "Kdocs 金山文档", "IMA 知识库", "TinyFish"]) {
-      await phone.getByRole("heading", { name, exact: true }).waitFor();
+    await mobileResult.getByText("dsh.tool_result", { exact: true }).waitFor({ timeout: 20000 });
+    await mobileResult.getByRole("button", { name: "修改此结果", exact: true }).click();
+    await phone.getByLabel("任务", { exact: true }).waitFor();
+    await phone.getByRole("button", { name: "取消修改对象", exact: true }).click();
+    await phone.getByRole("button", { name: "设置", exact: true }).click();
+    const settings = phone.getByRole("dialog", { name: "设置" });
+    await settings.getByRole("heading", { name: "大模型 API" }).waitFor();
+    assert.equal(await settings.getByRole("heading").count(), 2, "only the model form opens");
+    await settings.getByRole("button", { name: "其他连接", exact: true }).click();
+    for (const [provider, name] of [
+      ["kdocs", "Kdocs 金山文档"],
+      ["ima", "IMA 知识库"],
+      ["tinyfish", "TinyFish"],
+    ]) {
+      await settings.getByLabel("选择连接").selectOption(provider);
+      await settings.getByRole("heading", { name, exact: true }).waitFor();
     }
+    await settings.getByRole("button", { name: "返回模型设置", exact: true }).click();
     const modelPanel = phone
       .getByRole("heading", { name: "大模型 API", exact: true })
       .locator("../..");
@@ -330,7 +351,7 @@ try {
     assert.deepEqual(pwa.assets, [true, true]);
     assert.equal(pwa.overflow, false);
     assert.ok(pwa.cacheUrls.every((url) => !new URL(url).pathname.startsWith("/api/")));
-    await phone.screenshot({ path: ".audit/evidence/mobile-settings.png", fullPage: true });
+    await phone.screenshot({ path: path.join(evidence, "mobile-settings.png"), fullPage: true });
     await mobile.setOffline(true);
     await phone.reload();
     await phone.getByRole("heading", { name: "连接已中断" }).waitFor();
@@ -345,7 +366,7 @@ try {
           "## Real DSH and headless UI evidence",
           "- API/DSH/tools, independent approvals, rule reuse and cross-organization denial: PASS",
           "- Headless Chromium UI, real tool_result, terminal status, consent reset and no page errors: PASS",
-          "- Mobile viewport, cross-device task recovery, four connection forms, real HTTP model probe against the wire-contract fixture, PWA manifest and offline cache boundary: PASS",
+          "- Mobile viewport, project work recovery and result/revision navigation, model-first settings with optional connectors, HTTP probe against the wire-contract fixture, PWA and offline cache boundary: PASS",
           `- Screenshot generated by this browser run: ${screenshot.length} bytes; SHA-256: \`${screenshotHash}\``,
           `- Executed commit: \`${process.env.GITHUB_SHA || "local"}\``,
           "- Deterministic test MODEL only; no paid-model or external-connector acceptance.",

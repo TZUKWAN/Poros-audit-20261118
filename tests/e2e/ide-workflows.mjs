@@ -136,6 +136,20 @@ try {
   await page.getByLabel("邮箱", { exact: true }).fill("builder@a.test");
   await page.getByLabel("密码", { exact: true }).fill("builder-pass-123");
   await page.getByRole("button", { name: "登录", exact: true }).click();
+  await page.getByRole("heading", { name: "Poros 工作台", exact: true }).waitFor();
+  await page.getByLabel("任务", { exact: true }).fill("切换到开发再返回的工作草稿");
+  const openIde = async () => {
+    await page.getByRole("button", { name: "更多", exact: true }).click();
+    await page.getByRole("button", { name: "Agent 开发", exact: true }).click();
+    await page.getByLabel("开发要求").waitFor();
+  };
+  await openIde();
+  await page.getByRole("button", { name: "返回工作台", exact: true }).click();
+  assert.equal(
+    await page.getByLabel("任务", { exact: true }).inputValue(),
+    "切换到开发再返回的工作草稿",
+  );
+  await openIde();
   await page.getByLabel("开发要求").waitFor();
   assert.equal(await page.title(), "Poros · Agent 开发");
   await page.getByRole("heading", { name: "做好后，在这里试用", exact: true }).waitFor();

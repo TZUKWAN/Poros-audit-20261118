@@ -146,9 +146,7 @@ export function Dialog({
   const controlled = open !== undefined;
   return (
     <DialogPrimitive.Root {...(controlled ? { open, onOpenChange } : {})}>
-      {!controlled && trigger && (
-        <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>
-      )}
+      {trigger && <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>}
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/40 data-[state=open]:animate-in" />
         <DialogPrimitive.Content

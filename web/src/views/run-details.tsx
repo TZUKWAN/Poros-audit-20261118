@@ -400,8 +400,8 @@ export default function RunDetails({
             </details>
           )}
           {run.applications.length > 0 && (
-            <section className="mt-4">
-              <h4 className="font-medium">Judgment 检查</h4>
+            <details open={!conversationMode} className="mt-4">
+              <summary className="cursor-pointer text-sm font-medium">查看质量检查</summary>
               <ul className="mt-2 space-y-2 text-sm">
                 {run.applications.map((row) => (
                   <li key={row.id} className="rounded-lg border border-slate-200 p-2">
@@ -424,7 +424,7 @@ export default function RunDetails({
                   </li>
                 ))}
               </ul>
-            </section>
+            </details>
           )}
         </Card>
       )}

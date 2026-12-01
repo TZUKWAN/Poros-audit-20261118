@@ -10,6 +10,7 @@ const tabs = new Set([
   "capabilities",
   "governance",
   "integrations",
+  "ide",
 ]);
 
 function readRoute(): AppRoute {

@@ -33,11 +33,7 @@ type Turn = {
   parentRunId: string | null;
   createdBy: string;
   createdAt: string;
-  runs: Array<{
-    id: string;
-    output: string;
-    artifact: { name: string; revisionOfId: string | null } | null;
-  }>;
+  runs: Array<{ id: string }>;
 };
 type WorkDetail = {
   conversation: Conversation;
@@ -53,6 +49,23 @@ type Draft = {
   fileIds: string[];
   parentRunId: string;
 };
+
+function workDraftKey(auth: OrgInfo, conversationId: string | undefined, start: WorkStart) {
+  const prefix = `poros-work:${auth.organizationId}:${auth.email}:`;
+  if (conversationId) return prefix + conversationId;
+  const key = prefix + JSON.stringify([start.agentId, start.projectId, start.fileIds ?? []]);
+  if (!start.fileIds?.length) {
+    const legacy = prefix + JSON.stringify([start.agentId, start.projectId, null]);
+    try {
+      if (localStorage.getItem(key) === null && localStorage.getItem(legacy) !== null)
+        return legacy;
+    } catch {
+      /* Local storage is optional. */
+    }
+  }
+  return key;
+}
+
 function readDraft(key: string, start: WorkStart): Draft {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? "null") as Partial<Draft> | null;
@@ -83,11 +96,13 @@ export function ConversationList({
   selectedId,
   refresh = 0,
   projectId,
+  inDialog = false,
 }: {
   onOpen: (id: string) => void;
   selectedId?: string;
   refresh?: number;
   projectId?: string;
+  inDialog?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
@@ -121,22 +136,23 @@ export function ConversationList({
     void reload();
   }, [reload, refresh]);
   return (
-    <Card>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="font-semibold">{projectId ? "项目工作" : "最近工作"}</h3>
-        <Button variant="ghost" onClick={() => void reload()}>
+    <Card className={inDialog ? "!border-0 !p-0" : ""}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        {!inDialog && <h3 className="font-semibold">{projectId ? "项目工作" : "最近工作"}</h3>}
+        <Input
+          aria-label="搜索工作"
+          placeholder="搜索已保存的工作"
+          className={inDialog ? "flex-1" : "order-last basis-full"}
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setPage(1);
+          }}
+        />
+        <Button variant="ghost" className="shrink-0" onClick={() => void reload()}>
           刷新工作
         </Button>
       </div>
-      <Input
-        aria-label="搜索工作"
-        placeholder="搜索已保存的工作"
-        value={q}
-        onChange={(e) => {
-          setQ(e.target.value);
-          setPage(1);
-        }}
-      />
       {error && (
         <p role="alert" className="mt-3 text-sm text-red-800">
           {error}
@@ -190,6 +206,7 @@ export default function WorkView({
   conversationId,
   initialTaskId,
   start,
+  workRevision,
   onOpen,
   onSelectTask,
   onStart,
@@ -201,6 +218,7 @@ export default function WorkView({
   conversationId?: string;
   initialTaskId?: string;
   start: WorkStart;
+  workRevision: number;
   onOpen: (id: string, taskId?: string) => void;
   onSelectTask: (taskId: string) => void;
   onStart: (start?: WorkStart) => void;
@@ -208,14 +226,13 @@ export default function WorkView({
   onProject: (id: string) => void;
   onGovernance: (taskId: string) => void;
 }) {
-  const draftKey = `poros-work:${auth.organizationId}:${auth.email}:${conversationId ?? JSON.stringify([start.agentId, start.projectId, start.fileIds])}`;
+  const [draftKey] = useState(() => workDraftKey(auth, conversationId, start));
   const [draft, setDraft] = useState(() => readDraft(draftKey, start));
   const [work, setWork] = useState<WorkDetail | null>(null);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
   const [settings, setSettings] = useState<SettingsBody | null>(null);
-  const [selectedTask, setSelectedTask] = useState(initialTaskId ?? "");
   const [earlierTask, setEarlierTask] = useState<{
     id: string;
     prompt: string;
@@ -227,13 +244,15 @@ export default function WorkView({
   const [fileQuery, setFileQuery] = useState("");
   const [fileChoice, setFileChoice] = useState("");
   const [consent, setConsent] = useState(false);
+  const [panel, setPanel] = useState<"chat" | "result">(initialTaskId ? "result" : "chat");
+  const [recentOpen, setRecentOpen] = useState(false);
   const [connections, setConnections] = useState(false);
-  const [connectionProviders, setConnectionProviders] = useState<string[] | undefined>();
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
+  const conditionsRequest = useRef(0);
   const composer = useRef<HTMLTextAreaElement>(null);
   const [savedPending] = useState(() => {
     try {
@@ -252,6 +271,7 @@ export default function WorkView({
   const projectId = work?.conversation.projectId ?? draft.projectId;
   const agentId = work?.conversation.agentId ?? draft.agentId;
   const writable = work ? work.writable : true;
+  const selectedTask = initialTaskId ?? work?.tasks.at(-1)?.id ?? "";
   const update = (patch: Partial<Draft>) => setDraft((value) => ({ ...value, ...patch }));
   useEffect(() => {
     try {
@@ -261,12 +281,14 @@ export default function WorkView({
     }
   }, [draft, draftKey]);
   const loadConditions = useCallback(async () => {
+    const request = ++conditionsRequest.current;
     const [a, p, s, c] = await Promise.all([
       api<{ agents: Agent[] }>("GET", "/api/agents"),
       api<{ projects: Project[] }>("GET", "/api/projects"),
       api<SettingsBody>("GET", "/api/settings/integrations"),
       api<{ capabilities: CatalogEntry[] }>("GET", "/api/capabilities"),
     ]);
+    if (request !== conditionsRequest.current) return;
     if (a.ok) setAgents(a.body.agents);
     if (p.ok) setProjects(p.body.projects);
     if (s.ok) setSettings(s.body);
@@ -292,14 +314,15 @@ export default function WorkView({
           ]
         : r.body.tasks,
     }));
-    setSelectedTask((previous) => previous || r.body.tasks.at(-1)?.id || "");
   }, [conversationId]);
   useEffect(() => {
     void loadConditions();
-    void loadWork();
-  }, [loadConditions, loadWork]);
+  }, [loadConditions, workRevision]);
   useEffect(() => {
-    if (initialTaskId) setSelectedTask(initialTaskId);
+    void loadWork();
+  }, [loadWork]);
+  useEffect(() => {
+    if (initialTaskId) setPanel("result");
   }, [initialTaskId]);
   useEffect(() => {
     if (!work || !selectedTask || work.tasks.some((task) => task.id === selectedTask)) {
@@ -324,7 +347,7 @@ export default function WorkView({
     };
   }, [work, selectedTask, conversationId]);
   const selectTask = (id: string) => {
-    setSelectedTask(id);
+    setPanel("result");
     onSelectTask(id);
   };
   const changed = useCallback(() => {
@@ -411,6 +434,8 @@ export default function WorkView({
   ];
   const filesReady = draft.fileIds.every((id) => fileStates[id]?.startsWith("已提取文字"));
   const latest = work?.tasks.at(-1);
+  const historical = earlierTask?.id === selectedTask ? earlierTask : null;
+  const activeResult = work?.tasks.find((turn) => turn.id === selectedTask) ?? historical;
   const resultLabel = (runId: string) => {
     const source = work?.tasks.find((turn) => turn.runs.some((run) => run.id === runId));
     return source ? `第 ${source.turn} 条结果` : "已选历史结果";
@@ -474,7 +499,7 @@ export default function WorkView({
     } catch {
       /* Optional local draft. */
     }
-    setSelectedTask(r.body.taskId);
+    setPanel("result");
     changed();
     if (!conversationId) onOpen(r.body.conversationId, r.body.taskId);
     else onSelectTask(r.body.taskId);
@@ -506,14 +531,86 @@ export default function WorkView({
     update({ fileIds: [...draft.fileIds, r.body.file.id] });
     setRefresh((n) => n + 1);
   };
+  const changeConnections = (open: boolean) => {
+    setConnections(open);
+    if (!open) void loadConditions();
+  };
+  const revise = (runId: string) => {
+    update({ parentRunId: runId });
+    setPanel("chat");
+    requestAnimationFrame(() => {
+      composer.current?.focus({ preventScroll: true });
+      composer.current?.scrollIntoView({ block: "center" });
+    });
+  };
   return (
-    <div className="mx-auto grid max-w-[1240px] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
-      <main className="min-w-0 space-y-4">
+    <div className="mx-auto grid max-w-[1320px] items-start gap-4 md:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 md:col-span-2">
+        <h2 className="min-w-0 break-words text-xl font-semibold">
+          {work?.conversation.title ?? (conversationId ? "读取工作" : "今天要完成什么？")}
+        </h2>
+        <div className="flex flex-wrap gap-2">
+          <Dialog
+            trigger={<Button variant="ghost">最近工作</Button>}
+            open={recentOpen}
+            onOpenChange={setRecentOpen}
+            title="最近工作"
+          >
+            <ConversationList
+              selectedId={conversationId}
+              onOpen={(id) => {
+                setRecentOpen(false);
+                if (id !== conversationId) onOpen(id);
+              }}
+              refresh={refresh}
+              inDialog
+            />
+            <Button className="mt-3" variant="ghost" onClick={() => setRecentOpen(false)}>
+              关闭
+            </Button>
+          </Dialog>
+          {projectId && (
+            <Button variant="ghost" onClick={() => onProject(projectId)}>
+              返回项目
+            </Button>
+          )}
+          {conversationId || start.agentId || start.projectId || start.fileIds?.length ? (
+            <Button variant="ghost" onClick={() => onStart()}>
+              新建工作
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2 md:hidden" aria-label="切换工作区域">
+        <Button
+          variant={panel === "chat" ? "primary" : "ghost"}
+          className="justify-center"
+          aria-pressed={panel === "chat"}
+          aria-controls="work-chat"
+          onClick={() => setPanel("chat")}
+        >
+          对话
+        </Button>
+        <Button
+          variant={panel === "result" ? "primary" : "ghost"}
+          className="justify-center"
+          aria-pressed={panel === "result"}
+          aria-controls="work-result"
+          onClick={() => setPanel("result")}
+        >
+          成果
+        </Button>
+      </div>
+      <main
+        id="work-chat"
+        aria-labelledby="work-chat-title"
+        className={`${panel === "chat" ? "block" : "hidden"} min-w-0 space-y-4 md:block`}
+      >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="break-words text-xl font-semibold">
-              {work?.conversation.title ?? (conversationId ? "读取工作" : "开始一项工作")}
-            </h2>
+            <h3 id="work-chat-title" className="font-semibold">
+              工作对话
+            </h3>
             <p className="mt-1 text-sm text-slate-600">
               {work?.project?.name ??
                 projects.find((p) => p.id === projectId)?.name ??
@@ -524,41 +621,17 @@ export default function WorkView({
                 : "本人可继续，组织管理员与审阅者可审计"}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {projectId && (
-              <Button variant="ghost" onClick={() => onProject(projectId)}>
-                返回项目
-              </Button>
-            )}
-          </div>
         </div>
         {work && (
           <section aria-label="工作记录" className="space-y-3">
-            {earlierTask && (
+            {historical && (
               <Card>
-                <h3 className="mb-2 font-semibold">已定位到第 {earlierTask.turn} 条请求</h3>
-                <p className="mb-3 whitespace-pre-wrap text-sm">{earlierTask.prompt}</p>
-                <RunDetails
-                  key={earlierTask.id}
-                  taskId={earlierTask.id}
-                  onChanged={changed}
-                  conversationMode
-                  onConnections={() => setConnections(true)}
-                  onGovernance={onGovernance}
-                  onRevise={
-                    writable
-                      ? (runId) => {
-                          update({ parentRunId: runId });
-                          composer.current?.focus();
-                        }
-                      : undefined
-                  }
-                />
+                <h4 className="mb-2 font-semibold">已定位到第 {historical.turn} 条请求</h4>
+                <p className="mb-3 whitespace-pre-wrap break-words text-sm">{historical.prompt}</p>
                 <Button
                   className="mt-3"
                   variant="ghost"
                   onClick={() => {
-                    const latest = work.tasks.at(-1);
                     if (latest) selectTask(latest.id);
                   }}
                 >
@@ -594,7 +667,11 @@ export default function WorkView({
               </Button>
             )}
             {work.tasks.map((turn) => (
-              <div key={turn.id} className="rounded-xl border border-[#e3e1dc] bg-[#faf8f5] p-4">
+              <div
+                key={turn.id}
+                className="rounded-xl border border-[#e3e1dc] bg-white p-4 data-[active=true]:border-[#c9694b] data-[active=true]:bg-[#fbf3ef]"
+                data-active={selectedTask === turn.id}
+              >
                 <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
                   <span>
                     第 {turn.turn} 条 ·{" "}
@@ -617,42 +694,14 @@ export default function WorkView({
                     修改对象 · {resultLabel(turn.parentRunId)}
                   </p>
                 )}
-                {selectedTask !== turn.id && (
-                  <>
-                    {turn.runs[0]?.output && (
-                      <p className="mt-3 line-clamp-3 whitespace-pre-wrap text-sm text-slate-600">
-                        {turn.runs[0].output}
-                      </p>
-                    )}
-                    <Button className="mt-3" variant="ghost" onClick={() => selectTask(turn.id)}>
-                      查看第 {turn.turn} 条结果与过程
-                    </Button>
-                  </>
-                )}
-                {selectedTask === turn.id && (
-                  <div className="mt-3">
-                    <RunDetails
-                      key={turn.id}
-                      taskId={turn.id}
-                      onChanged={changed}
-                      conversationMode
-                      onConnections={() => setConnections(true)}
-                      onGovernance={onGovernance}
-                      onRevise={
-                        writable
-                          ? (runId) => {
-                              update({ parentRunId: runId });
-                              composer.current?.focus();
-                              composer.current?.scrollIntoView({
-                                block: "center",
-                                behavior: "smooth",
-                              });
-                            }
-                          : undefined
-                      }
-                    />
-                  </div>
-                )}
+                <Button
+                  className="mt-3"
+                  variant="ghost"
+                  aria-current={selectedTask === turn.id ? "true" : undefined}
+                  onClick={() => selectTask(turn.id)}
+                >
+                  查看第 {turn.turn} 条结果与过程
+                </Button>
               </div>
             ))}
           </section>
@@ -660,13 +709,11 @@ export default function WorkView({
         {(!conversationId || work) &&
           (writable ? (
             <Card className="sm:p-5">
-              <h3 className="mb-3 font-semibold">
-                {draft.parentRunId
-                  ? "这次要怎样修改"
-                  : conversationId
-                    ? "继续这项工作"
-                    : "告诉助手要做什么"}
-              </h3>
+              {conversationId && (
+                <h4 className="mb-3 font-semibold">
+                  {draft.parentRunId ? "这次要怎样修改" : "继续这项工作"}
+                </h4>
+              )}
               <form className="grid gap-3" onSubmit={submit}>
                 {draft.parentRunId && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#fbf3ef] p-2 text-sm">
@@ -696,7 +743,7 @@ export default function WorkView({
                     <Field label="Agent">
                       <Select
                         className="min-h-10 max-w-full"
-                        disabled={Boolean(conversationId)}
+                        disabled={loading || !available.length}
                         value={agent?.id ?? ""}
                         onChange={(e) => {
                           update({ agentId: e.target.value });
@@ -713,7 +760,7 @@ export default function WorkView({
                     </Field>
                   ) : (
                     <p className="text-sm">
-                      {agent?.name ?? "正在核对原助手…"}
+                      {agent?.name ?? (loading ? "正在核对原助手…" : "原助手当前不可用")}
                       {agent ? ` · 下一条使用已审批 v${agent.currentVersion}` : ""}
                     </p>
                   )}
@@ -736,7 +783,9 @@ export default function WorkView({
                   <p className="text-sm text-amber-900">
                     {agentId
                       ? "原助手当前不可执行，请查看发布和项目授权。"
-                      : "先选择适合这项工作的助手。"}{" "}
+                      : available.length
+                        ? "先选择适合这项工作的助手。"
+                        : "当前范围没有已发布的助手。管理员或构建者可去 Agent 目录创建并申请发布。"}{" "}
                     <button type="button" className="underline" onClick={onAgents}>
                       打开 Agent 目录
                     </button>
@@ -746,16 +795,7 @@ export default function WorkView({
                   <div role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
                     {capabilityIssue || model.label}
                     <div className="mt-2 flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => {
-                          setConnectionProviders(
-                            requiredProviders.length ? requiredProviders : undefined,
-                          );
-                          setConnections(true);
-                        }}
-                      >
+                      <Button type="button" variant="ghost" onClick={() => changeConnections(true)}>
                         配置所需连接
                       </Button>
                       <Button type="button" variant="ghost" onClick={onAgents}>
@@ -897,17 +937,7 @@ export default function WorkView({
                     当前还有未结束的请求。新要求会保存为下一条，等前一条完成或审批结束后执行。
                   </p>
                 )}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      setConnectionProviders(undefined);
-                      setConnections(true);
-                    }}
-                  >
-                    个人连接
-                  </Button>
+                <div className="flex justify-end">
                   <Button type="submit" disabled={!canSubmit}>
                     {busy
                       ? "正在发送…"
@@ -927,51 +957,59 @@ export default function WorkView({
               </p>
             </Card>
           ))}
-        {error && (
-          <div
-            role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
-          >
-            {error}
-            <Button
-              className="ml-2"
-              variant="ghost"
-              onClick={() => {
-                setError("");
-                void loadConditions();
-                void loadWork();
-              }}
-            >
-              重新读取
-            </Button>
-          </div>
-        )}
       </main>
-      <aside className="min-w-0 space-y-3">
-        <Button className="w-full justify-center" variant="ghost" onClick={() => onStart()}>
-          新建工作
-        </Button>
-        <ConversationList selectedId={conversationId} onOpen={onOpen} refresh={refresh} />
-      </aside>
-      <Dialog
-        open={connections}
-        onOpenChange={(open) => {
-          setConnections(open);
-          if (!open) void loadConditions();
-        }}
-        title="当前账号的个人连接"
+      <aside
+        id="work-result"
+        aria-labelledby="work-result-title"
+        className={`${panel === "result" ? "block" : "hidden"} min-w-0 space-y-4 rounded-xl border border-[#e3e1dc] bg-white p-4 sm:p-5 md:sticky md:top-4 md:block md:max-h-[calc(100dvh-2rem)] md:overflow-y-auto`}
       >
-        <p className="mb-3 text-sm text-slate-600">
-          要求和材料会保留。连接成功后返回工作，还需要助手已获得对应能力授权。
-        </p>
-        <IntegrationsView providers={connectionProviders} />
-        <Button
-          className="mt-4"
-          onClick={() => {
-            setConnections(false);
-            void loadConditions();
-          }}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e3e1dc] pb-3">
+          <h3 id="work-result-title" className="font-semibold">
+            工作成果
+          </h3>
+          {activeResult && <Badge>第 {activeResult.turn} 条请求</Badge>}
+        </div>
+        {activeResult ? (
+          <RunDetails
+            key={activeResult.id}
+            taskId={activeResult.id}
+            onChanged={changed}
+            conversationMode
+            onConnections={() => changeConnections(true)}
+            onGovernance={onGovernance}
+            onRevise={writable ? revise : undefined}
+          />
+        ) : (
+          <p className="py-6 text-sm text-slate-600">
+            {conversationId ? "正在读取所选请求的成果。" : "发送要求后，在这里查看进度和成果。"}
+          </p>
+        )}
+      </aside>
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 md:col-span-2"
         >
+          {error}
+          <Button
+            className="ml-2"
+            variant="ghost"
+            onClick={() => {
+              setError("");
+              void loadConditions();
+              void loadWork();
+            }}
+          >
+            重新读取
+          </Button>
+        </div>
+      )}
+      <Dialog open={connections} onOpenChange={changeConnections} title="所需连接">
+        <IntegrationsView
+          providers={requiredProviders.length ? requiredProviders : ["model"]}
+          showIntro={false}
+        />
+        <Button className="mt-4" onClick={() => changeConnections(false)}>
           返回当前工作
         </Button>
       </Dialog>

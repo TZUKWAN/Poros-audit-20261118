@@ -72,6 +72,18 @@ try {
   };
   page.setDefaultTimeout(30000);
   page.on("pageerror", (error) => errors.push(error.message));
+  await page
+    .getByRole("heading", { name: "Poros 工作台", exact: true })
+    .waitFor({ timeout: 300000 });
+  await page.getByRole("main", { name: "工作对话" }).waitFor();
+  await page.getByRole("complementary", { name: "工作成果" }).waitFor();
+  await capture("native-workbench.png");
+  await page
+    .getByRole("button", { name: "更多", exact: true })
+    .evaluate((button) => button.click());
+  await page
+    .getByRole("button", { name: "Agent 开发", exact: true })
+    .evaluate((button) => button.click());
   await page.getByText("Agent AI IDE", { exact: true }).waitFor({ timeout: 300000 });
   await page.getByRole("region", { name: "开发对话", exact: true }).waitFor();
   assert.equal(new URL(page.url()).origin, base);
@@ -280,6 +292,7 @@ try {
         repeatedNativeLaunchReusesWindow: true,
         uiInteraction: "Actual DOM events in a hidden native window; no OS mouse control",
         autoLogin: true,
+        workbenchIsDefault: true,
         settingsForms: 4,
         actualIsolatedCompile: true,
         actualPreviewInput: 7,

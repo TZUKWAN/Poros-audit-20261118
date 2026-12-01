@@ -85,17 +85,28 @@ try {
   await page.getByLabel("邮箱", { exact: true }).fill(signIn.Email);
   await page.getByLabel("密码", { exact: true }).fill(signIn.Password);
   await page.getByRole("button", { name: "登录", exact: true }).click();
-  await page.getByText("Agent AI IDE", { exact: true }).waitFor();
-  await page.getByRole("region", { name: "开发对话", exact: true }).waitFor();
-  await page.getByText("实时预览", { exact: true }).waitFor();
-  await page.screenshot({ path: path.join(evidence, "ide-ready.png"), fullPage: true });
+  await page.getByRole("heading", { name: "Poros 工作台", exact: true }).waitFor();
+  await page.getByRole("main", { name: "工作对话" }).waitFor();
+  await page.getByRole("complementary", { name: "工作成果" }).waitFor();
+  await page.screenshot({ path: path.join(evidence, "workbench-ready.png"), fullPage: true });
   await page.getByRole("button", { name: "设置", exact: true }).click();
-  await page.getByRole("dialog").waitFor();
-  for (const label of ["大模型 API", "Kdocs 金山文档", "IMA 知识库", "TinyFish"])
-    await page.getByText(label, { exact: true }).waitFor();
+  const settings = page.getByRole("dialog", { name: "设置" });
+  await settings.getByRole("heading", { name: "大模型 API", exact: true }).waitFor();
+  assert.equal(await settings.getByRole("heading").count(), 2);
   await page.screenshot({ path: path.join(evidence, "settings-ready.png"), fullPage: true });
+  await settings.getByRole("button", { name: "其他连接", exact: true }).click();
+  for (const [provider, label] of [
+    ["kdocs", "Kdocs 金山文档"],
+    ["ima", "IMA 知识库"],
+    ["tinyfish", "TinyFish"],
+  ]) {
+    await settings.getByLabel("选择连接").selectOption(provider);
+    await settings.getByRole("heading", { name: label, exact: true }).waitFor();
+  }
   assert.deepEqual(errors, []);
-  await page.getByRole("button", { name: "退出登录", exact: true }).click();
+  await settings.getByRole("button", { name: "关闭设置", exact: true }).click();
+  await page.getByRole("button", { name: "更多", exact: true }).click();
+  await page.getByRole("button", { name: "退出", exact: true }).click();
   await page.getByRole("button", { name: "登录", exact: true }).waitFor();
   await writeFile(
     path.join(evidence, "startup.json"),
@@ -108,8 +119,8 @@ try {
         repeatedStartUsesSameProcess: true,
         savedKeysAndPasswordPreserved: true,
         loginAndLogout: true,
-        actualIdeRendered: true,
-        allFourConnectionFormsRendered: true,
+        workbenchIsDefault: true,
+        modelFirstAndOptionalConnections: true,
         viewport: "1366x768",
         browserErrors: errors,
       },
@@ -118,7 +129,7 @@ try {
     ),
   );
   console.log(
-    "PASS startup: actual start:backend twice, one persistent service, unchanged keys/login, actual owner login, IDE and four connection forms in headless Edge.",
+    "PASS startup: start:backend twice, one persistent service, unchanged keys/login, actual owner login, workbench and model-first settings in headless Edge.",
   );
 } finally {
   await browser.close();

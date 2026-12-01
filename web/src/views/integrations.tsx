@@ -33,6 +33,8 @@ const definitions = [
   },
 ] as const;
 
+export const externalConnections = definitions.filter(({ provider }) => provider !== "model");
+
 type Definition = (typeof definitions)[number];
 export interface PersonalConnectionView {
   provider: Definition["provider"];

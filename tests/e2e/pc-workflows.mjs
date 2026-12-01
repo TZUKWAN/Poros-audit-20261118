@@ -36,13 +36,26 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
     page.setDefaultTimeout(20000);
   });
   const btn = (page, name) => page.getByRole("button", { name, exact: true });
-  const tab = async (page, name) => {
-    await page.getByRole("tab", { name, exact: true }).click();
+  const section = async (page, name) => {
+    if (!["工作台", "项目空间", "设置"].includes(name)) await btn(page, "更多").click();
+    await btn(page, name).click();
   };
+  const freshWork = async (page) => {
+    await section(page, "工作台");
+    if (await btn(page, "新建工作").isVisible()) await btn(page, "新建工作").click();
+  };
+  const reopenWork = async (page, title) => {
+    await btn(page, "最近工作").click();
+    await page
+      .getByRole("dialog", { name: "最近工作" })
+      .getByRole("button", { name: new RegExp(title) })
+      .click();
+  };
+  const results = (page) => page.getByRole("complementary", { name: "工作成果" });
   const wait = (page, text, timeout = 20000) =>
     page.getByText(text, { exact: false }).first().waitFor({ timeout });
   const uiLogin = async (page, role, account = `${role}@a.test`, password = `${role}-pass-123`) => {
-    await page.goto(base + "?legacy=1");
+    await page.goto(base);
     await page.getByLabel("组织 ID").fill("org-a");
     await page.getByLabel("邮箱", { exact: true }).fill(account);
     await page.getByLabel("密码", { exact: true }).fill(password);
@@ -64,7 +77,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
       .waitFor();
   };
   const decide = async (text, decision) => {
-    await tab(reviewer, "审批与规则");
+    await section(reviewer, "审批与规则");
     await btn(reviewer, "刷新").click();
     const approval = reviewer
       .locator("article")
@@ -90,16 +103,27 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
       uiLogin(reviewer, "reviewer"),
       uiLogin(employee, "employee"),
     ]);
-    assert.equal(await reviewer.getByRole("tab", { name: "审批与规则" }).isVisible(), true);
-    assert.equal(await employee.getByRole("tab", { name: "审批与规则" }).isVisible(), true);
+    await Promise.all(
+      [reviewer, employee].map(async (page) => {
+        await btn(page, "更多").click();
+        assert.equal(await btn(page, "审批与规则").isVisible(), true);
+        assert.equal(await btn(page, "Agent 开发").count(), 0);
+        await page.keyboard.press("Escape");
+      }),
+    );
+    await employee.goto(base + "#/ide");
+    await employee.getByRole("main", { name: "工作对话" }).waitFor();
     assert.equal(await employee.getByLabel("Agent", { exact: true }).inputValue(), "");
     assert.equal(await employee.getByLabel("任务", { exact: true }).isVisible(), true);
     assert.equal(await employee.getByLabel("任务项目").isVisible(), false);
-    await tab(admin, "设置");
+    await section(admin, "设置");
+    await btn(admin, "组织账号").click();
     await admin.getByRole("heading", { name: "组织账号管理" }).waitFor();
-    await tab(employee, "设置");
-    await employee.getByRole("heading", { name: "个人集成设置" }).waitFor();
-    assert.equal(await employee.getByRole("heading", { name: "组织账号管理" }).count(), 0);
+    await section(employee, "设置");
+    await employee.getByRole("heading", { name: "大模型 API" }).waitFor();
+    assert.equal(await btn(employee, "组织账号").count(), 0);
+    assert.equal(await employee.getByRole("heading", { name: "Kdocs 金山文档" }).count(), 0);
+    await btn(employee, "关闭设置").click();
     assert.equal((await api("GET", "/api/members", employeeToken)).status, 403);
     const memberEmail = `pc-${nonce}@a.test`,
       memberPassword = "Fixture-Initial-" + nonce;
@@ -110,7 +134,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
     const lifecycle = await browser.newPage({ viewport: { width: 1366, height: 768 } });
     await uiLogin(lifecycle, "employee", memberEmail, memberPassword);
     const sessionToken = await lifecycle.evaluate(() => localStorage.getItem("poros-token"));
-    await btn(lifecycle, "退出").click();
+    await section(lifecycle, "退出");
     await btn(lifecycle, "登录").waitFor();
     assert.equal((await api("GET", "/api/auth/me", sessionToken)).status, 401);
     await uiLogin(lifecycle, "employee", memberEmail, memberPassword);
@@ -127,12 +151,13 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
       ).disabledAt,
     );
     await lifecycle.close();
+    await btn(admin, "关闭设置").click();
     await mark(
       "PC-01",
       "PC login, roles, account provision, logout and disable verified against auth API and Membership",
     );
 
-    await tab(admin, "项目空间");
+    await section(admin, "项目空间");
     await btn(admin, "新建项目").click();
     await admin.getByLabel("项目名称").fill(projectName);
     await admin.getByLabel("项目说明").fill("隔离验收项目");
@@ -164,7 +189,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
     });
     await screenshot(admin, "01-project-members-1920");
 
-    await tab(admin, "Agent 目录");
+    await section(admin, "Agent 目录");
     await btn(admin, "新建 Agent").click();
     await admin.getByLabel("创建方式").selectOption("live");
     await wait(admin, "连接未验证");
@@ -207,8 +232,8 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
       await btn(admin, "冻结并提交审批").click();
       await wait(admin, "已冻结，等待独立审批");
       await decide(agentName, decision);
-      await tab(admin, "工作台");
-      await tab(admin, "Agent 目录");
+      await section(admin, "工作台");
+      await section(admin, "Agent 目录");
       await admin.getByRole("button", { name: new RegExp(agentName) }).click();
       await btn(admin, "编辑与测试").click();
       await admin.getByRole("heading", { name: "Builder · " + agentName }).waitFor();
@@ -254,7 +279,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
       "Concurrent draft save rejected with HTTP409; local input preserved and current saved version explicitly adopted",
     );
 
-    await tab(admin, "项目空间");
+    await section(admin, "项目空间");
     await admin.getByRole("button", { name: new RegExp(projectName) }).click();
     await btn(admin, "关联 Agent").click();
     await admin.getByLabel("选择 Agent").selectOption(agentId);
@@ -310,12 +335,14 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
     assert.equal(await admin.getByLabel("Agent", { exact: true }).inputValue(), "");
     await wait(admin, "已提取文字");
     await admin.getByLabel("任务", { exact: true }).fill("从项目文件开始的草稿 " + nonce);
-    await btn(admin, "个人连接").click();
+    await section(admin, "设置");
+    await btn(admin, "其他连接").click();
+    await admin.getByLabel("选择连接").selectOption("kdocs");
     await admin
-      .getByRole("dialog", { name: "当前账号的个人连接" })
+      .getByRole("dialog", { name: "设置" })
       .getByRole("heading", { name: "Kdocs 金山文档" })
       .waitFor();
-    await btn(admin, "返回当前工作").click();
+    await btn(admin, "关闭设置").click();
     assert.equal(
       await admin.getByLabel("任务", { exact: true }).inputValue(),
       "从项目文件开始的草稿 " + nonce,
@@ -335,8 +362,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
     );
 
     const submit = async (prompt, pins = []) => {
-      await tab(employee, "工作台");
-      await btn(employee, "新建工作").click();
+      await freshWork(employee);
       await employee.locator("summary").filter({ hasText: "项目与文件" }).click();
       await employee.getByLabel("任务项目").selectOption(projectId);
       await employee.getByLabel("Agent", { exact: true }).selectOption(agentId);
@@ -369,7 +395,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
       );
       assert.ok(pending, "expected pending independent task approval");
       // Locate the structured approval by checking its task link. The baseline test also uses this reviewer.
-      await tab(reviewer, "审批与规则");
+      await section(reviewer, "审批与规则");
       await btn(reviewer, "刷新").click();
       const approval = reviewer.locator(`article[data-approval-id="${pending.id}"]`);
       const response = reviewer.waitForResponse(
@@ -399,11 +425,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
     await wait(employee, "正在等待独立审批");
     await employee.locator("summary").filter({ hasText: "查看执行过程与证据" }).click();
     await approveTask(firstId);
-    await employee
-      .getByText(firstPrompt, { exact: true })
-      .locator("..")
-      .getByText("已结束", { exact: true })
-      .waitFor({ timeout: 45000 });
+    await results(employee).getByText("已结束", { exact: true }).waitFor({ timeout: 45000 });
     const firstRun = await finish(firstId, employeeToken);
     assert.equal(firstRun.status, "UNVERIFIED");
     for (const [, , marker] of files.slice(0, 3))
@@ -475,11 +497,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
     assert.equal(revisedTask.turn, 2);
     await employee.locator("summary").filter({ hasText: "查看执行过程与证据" }).click();
     await approveTask(revisedId);
-    await employee
-      .getByText(revisionPrompt, { exact: true })
-      .locator("..")
-      .getByText("已结束", { exact: true })
-      .waitFor({ timeout: 45000 });
+    await results(employee).getByText("已结束", { exact: true }).waitFor({ timeout: 45000 });
     const revisedRun = await finish(revisedId, employeeToken);
     assert.equal(revisedRun.artifact.revisionOfId, firstRun.artifact.id);
     assert.equal(
@@ -490,6 +508,12 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
     for (const [, , marker] of files.slice(0, 3))
       assert.ok(revisedRun.output.includes(marker), revisedRun.output);
     assert.equal((await finish(firstId, employeeToken)).output, firstRun.output);
+    await section(reviewer, "项目空间");
+    await reviewer.getByRole("button", { name: new RegExp(projectName) }).click();
+    await btn(reviewer, "项目任务").click();
+    await reviewer.getByRole("button", { name: new RegExp(firstPrompt) }).click();
+    await results(reviewer).getByText(revisedRun.id, { exact: false }).waitFor();
+    assert.equal(await btn(reviewer, "发送后续要求").isVisible(), true);
     const revisedWorkUrl = employee.url();
     assert.equal(
       new URL(revisedWorkUrl).hash.split("?")[0],
@@ -507,6 +531,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
       priorOutputReachedContext: true,
       artifactRevisionLinked: true,
       stableReloadUrl: true,
+      projectCollaboratorCanResume: true,
     });
     await screenshot(employee, "08-continuous-work-1366");
 
@@ -526,11 +551,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
     const nextPrompt = "PC 判断规则执行 " + nonce;
     const next = await submit(nextPrompt);
     await approveTask(next);
-    await employee
-      .getByText(nextPrompt, { exact: true })
-      .locator("..")
-      .getByText("已结束", { exact: true })
-      .waitFor({ timeout: 45000 });
+    await results(employee).getByText("已结束", { exact: true }).waitFor({ timeout: 45000 });
     const nextRun = await finish(next, employeeToken);
     assert.equal(nextRun.applications.find((a) => a.ruleId === correction.id).evaluation, "PASS");
     assert.equal(nextRun.status, "UNVERIFIED");
@@ -550,13 +571,9 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
     const cancelled = await submit("PC 取消 " + nonce);
     await btn(employee, "取消").click();
     await wait(employee, "取消请求已提交");
-    await employee
-      .getByText("PC 取消 " + nonce, { exact: true })
-      .locator("..")
-      .getByText("已结束", { exact: true })
-      .waitFor();
+    await results(employee).getByText("已结束", { exact: true }).waitFor();
     assert.equal((await db.task.findUnique({ where: { id: cancelled } })).status, "CANCELLED");
-    await tab(admin, "项目空间");
+    await section(admin, "项目空间");
     await admin.getByRole("button", { name: new RegExp(projectName) }).click();
     await btn(admin, "文件").click();
     await admin.getByLabel("上传文件").setInputFiles({
@@ -566,8 +583,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
     });
     await btn(admin, "上传").click();
     await btn(admin, "预览 invalid.pdf").waitFor();
-    await tab(employee, "工作台");
-    await btn(employee, "新建工作").click();
+    await freshWork(employee);
     await employee.locator("summary").filter({ hasText: "项目与文件" }).click();
     await employee.getByLabel("任务项目").selectOption(projectId);
     await employee.getByLabel("Agent", { exact: true }).selectOption(agentId);
@@ -627,10 +643,9 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
       transport: "durable SSE and PC cancellation/retry/history",
     });
 
-    await tab(employee, "工作台");
-    await btn(employee, "新建工作").click();
+    await freshWork(employee);
     await employee.getByLabel("任务", { exact: true }).fill("连接恢复后继续的原要求 " + nonce);
-    await btn(employee, "个人连接").click();
+    await section(employee, "设置");
     const modelPanel = employee
       .getByRole("heading", { name: "大模型 API", exact: true })
       .locator("../..");
@@ -653,7 +668,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
     await modelPanel.getByText("已验证", { exact: true }).waitFor();
     await modelPanel.getByRole("button", { name: "断开" }).click();
     await modelPanel.getByText("未配置", { exact: true }).waitFor();
-    await btn(employee, "返回当前工作").click();
+    await btn(employee, "关闭设置").click();
     assert.equal(
       await employee.getByLabel("任务", { exact: true }).inputValue(),
       "连接恢复后继续的原要求 " + nonce,
@@ -663,7 +678,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
       "Browser checks actual 401 display, credential replacement, verification with a wire fixture and disconnect; API adds 403/429/503/timeout",
     );
 
-    await tab(admin, "能力中心");
+    await section(admin, "能力中心");
     await wait(admin, "kdocs.read");
     await wait(admin, "ima.search");
     await wait(admin, "web.fetch");
@@ -699,7 +714,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
       liveVendors: "BLOCKED: no authorized credentials",
     });
 
-    await tab(admin, "Agent 目录");
+    await section(admin, "Agent 目录");
     await admin.getByRole("button", { name: new RegExp(agentName) }).click();
     await btn(admin, "编辑与测试").click();
     await admin.getByLabel("测试项目").selectOption(projectId);
@@ -744,13 +759,13 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
     await restart();
     await employee.reload();
     await employee.getByRole("heading", { name: "Poros 工作台" }).waitFor();
-    await employee.getByRole("button", { name: new RegExp(firstPrompt) }).click();
+    await reopenWork(employee, firstPrompt);
     await employee.getByText(files[0][2], { exact: false }).first().waitFor();
     assert.equal((await finish(firstId, employeeToken)).id, firstRun.id);
     await btn(employee, "新建工作").click();
     const draftInput = employee.getByLabel("任务", { exact: true });
     await draftInput.fill("浏览任务时保留这段文字");
-    await employee.getByRole("button", { name: new RegExp(firstPrompt) }).click();
+    await reopenWork(employee, firstPrompt);
     await btn(employee, "新建工作").click();
     assert.equal(await draftInput.inputValue(), "浏览任务时保留这段文字");
     await mark("PC-14", {
@@ -760,7 +775,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
       browserReload: true,
     });
 
-    await tab(admin, "项目空间");
+    await section(admin, "项目空间");
     await admin.getByRole("button", { name: new RegExp(projectName) }).click();
     await btn(admin, "项目成员").click();
     await btn(admin, "移除项目成员 employee@a.test").click();

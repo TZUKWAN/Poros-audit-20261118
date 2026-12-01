@@ -20,9 +20,11 @@ async function hasDevelopmentModel() {
 export default function IdeView({
   auth,
   onLogout,
+  onReturn,
 }: {
   auth: OrgInfo;
   onLogout: () => Promise<void>;
+  onReturn: () => void;
 }) {
   const owner = auth.organizationId + ":" + auth.email,
     ide = useIde(owner);
@@ -238,6 +240,9 @@ export default function IdeView({
         </Select>
         <Button variant="ghost" onClick={() => setSettings("all")}>
           设置
+        </Button>
+        <Button variant="ghost" className="shrink-0" onClick={onReturn}>
+          返回工作台
         </Button>
       </header>
       <div className="ide-mobile-tabs" role="tablist" aria-label="工作区域">
