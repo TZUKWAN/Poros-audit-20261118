@@ -1,0 +1,21 @@
+[
+ {
+  "name": "桌面默认进入 ZEUS 首页",
+  "ok": true
+ },
+ {
+  "name": "目录卡片渲染",
+  "ok": true,
+  "detail": "cards=7"
+ },
+ {
+  "name": "新工作默认开独立窗口",
+  "ok": true,
+  "detail": "windows=2"
+ },
+ {
+  "name": "执行完成",
+  "ok": false,
+  "detail": "TypeError: Cannot read properties of undefined (reading 'setDefaultTimeout')"
+ }
+]

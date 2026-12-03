@@ -1,0 +1,21 @@
+[
+ {
+  "name": "桌面默认进入 ZEUS 首页",
+  "ok": true
+ },
+ {
+  "name": "目录卡片渲染",
+  "ok": true,
+  "detail": "cards=7"
+ },
+ {
+  "name": "新工作默认开独立窗口",
+  "ok": false,
+  "detail": "windows=1 alerts=[\"内部错误\"] dsh=failed url=no err=DSH 宿主进程退出（code=1），输出尾部：A%A7%E5%90%88%E5%B9%B6/%E5%9C%BA%E6%99%AF%E6%99%BA%E8%83%BD%E4%BD%93/pi-scenario/vendor/dsh-cli/node_modules/@deepseek-ai/dsh/lib/bin.js:252:23 {\n    code: 'Unsupported/no-context',\n    diagnostics: {\n      mode: 'napi',\n      product: 'require-builtin',\n      backend: 'napi',\n      binary_abi: 'napi-v9',\n      node: '24.22.3',\n      napi_version: 10,\n      platform: 'win32',\n      arch: 'x64',\n      uses_node_addon_api: true,\n      has_v8_context: false,\n      realm_slot: 38,\n      embedder_fields: 0,\n      embedder_data: '',\n      isolate: '',\n      context: '',\n      realm: '',\n      realm_vptr: '',\n      getter_address: '',\n      getter_symbol: 'not-found',\n      getter_symbol_name: '',\n      getter_pattern: 'none',\n      getter_image: '',\n      vptr_image: '',\n      offset: '',\n      require_builtin_name: '',\n      smoke_property: '',\n      target: 'internal/modules/esm/loader',\n      target_exports_ok: false,\n      status: 'Unsupported/no-context',\n      result: 'unsupported',\n      error: 'unsupported Electron runtime fingerprint: Node 24.22.3, V8 15.6.75.63-electron.46fec525e2404bf6 (supported Electron versions: 43.0.0, 44.0.0, 44.7.0, 44.11.5, 45.0.0-alpha.6)'\n    }\n  }\n}"
+ },
+ {
+  "name": "执行完成",
+  "ok": false,
+  "detail": "Error: 工作窗口未创建，诊断信息见上一条"
+ }
+]

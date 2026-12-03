@@ -82,8 +82,11 @@ try {
   await page.addInitScript((value) => localStorage.setItem("poros-token", value), token);
   await page.goto(baseUrl + "/#/home", { waitUntil: "domcontentloaded" });
   await page.waitForSelector("text=选择模式，直接工作", { timeout: 20000 });
+  // 常用区受用户偏好影响（前次运行可能固定过）；目录规模断言用「全部模式」
+  await page.getByRole("tab", { name: /全部模式/ }).click();
+  await page.waitForTimeout(600);
   const cardCount = await page.locator("ul.grid > li").count();
-  record("首页渲染模式卡片", cardCount >= 6, `cards=${cardCount}`);
+  record("首页渲染模式卡片", cardCount >= 6, `全部目录 cards=${cardCount}`);
   await page.screenshot({ path: path.join(evidenceDir, "home.png"), fullPage: true });
 
   // 4) 搜索（未固定模式也可搜到）

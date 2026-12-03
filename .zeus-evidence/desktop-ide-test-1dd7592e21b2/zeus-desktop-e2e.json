@@ -1,0 +1,55 @@
+[
+ {
+  "name": "桌面默认进入 ZEUS 首页",
+  "ok": true
+ },
+ {
+  "name": "目录卡片渲染",
+  "ok": true,
+  "detail": "cards=7"
+ },
+ {
+  "name": "新工作默认开独立窗口",
+  "ok": true,
+  "detail": "windows=2"
+ },
+ {
+  "name": "工作视图附着到新窗口",
+  "ok": false,
+  "detail": "views=0"
+ },
+ {
+  "name": "同窗口第二工作并行",
+  "ok": false,
+  "detail": "views=0"
+ },
+ {
+  "name": "多工作时显示标签区",
+  "ok": true
+ },
+ {
+  "name": "工作间存储分区隔离",
+  "ok": false,
+  "detail": ""
+ },
+ {
+  "name": "拆分为独立窗口",
+  "ok": false,
+  "detail": "2→3"
+ },
+ {
+  "name": "关闭工作视图",
+  "ok": true,
+  "detail": "views=1"
+ },
+ {
+  "name": "关闭后最近工作保留",
+  "ok": false,
+  "detail": "最近 0 条"
+ },
+ {
+  "name": "桌面壳页面错误",
+  "ok": true,
+  "detail": "0 条"
+ }
+]

@@ -174,6 +174,8 @@ function ZeusApp({
   useEffect(() => {
     if (!isDesktop()) return;
     const sync = () => {
+      // 主进程广播的标签变化意味着工作被新建/关闭/拆并，联动刷新最近列表
+      window.dispatchEvent(new Event("zeus:works-changed"));
       void listDesktopTabs().then(setDesktopTabs).catch(() => {});
     };
     sync();

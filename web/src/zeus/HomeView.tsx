@@ -70,7 +70,14 @@ export function HomeView({
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    void Promise.all([zeusApi.modes(), zeusApi.works()])
+    // 规模测试通道：#/home?scale=N 注入明确标识的测试目录数据（仅界面规模验证）
+    let scale = 0;
+    try {
+      scale = Number(new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("scale") ?? 0) || 0;
+    } catch {
+      scale = 0;
+    }
+    void Promise.all([zeusApi.modes(scale), zeusApi.works()])
       .then(([catalog, workList]) => {
         if (!alive) return;
         setModes(catalog.modes);
@@ -87,8 +94,16 @@ export function HomeView({
       })
       .catch((failure: Error) => alive && setError(failure.message))
       .finally(() => alive && setLoading(false));
+    // 多窗口：其他窗口新建/关闭工作后同步刷新最近列表（tabs 变化由主进程广播）
+    const refreshWorks = () => {
+      void zeusApi.works().then((r) => alive && setWorks(r.works)).catch(() => {});
+    };
+    window.addEventListener("focus", refreshWorks);
+    window.addEventListener("zeus:works-changed", refreshWorks);
     return () => {
       alive = false;
+      window.removeEventListener("focus", refreshWorks);
+      window.removeEventListener("zeus:works-changed", refreshWorks);
     };
   }, [revision]);
 

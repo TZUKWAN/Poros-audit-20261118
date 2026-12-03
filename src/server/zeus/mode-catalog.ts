@@ -367,10 +367,20 @@ export async function buildCatalog(
   }
 
   // 外部模式：运行时/静态注册里出现、但内置适配器未覆盖的面板。
+  // DSH 内建面板（会话/插件管理/计划任务等）属于宿主内部面板，不生成模式卡片（§5.2）。
   const externalKeys = new Set<string>([...runtimeKeys, ...staticKeys]);
   for (const adapter of BUILTIN_ADAPTERS) externalKeys.delete(adapter.panelKey);
+  const builtinPanelKeys = new Set([
+    "conversation",
+    "plugins",
+    "schedules",
+    "settings",
+    "terminal",
+    "files",
+    "workbench",
+  ]);
   for (const key of externalKeys) {
-    if (key === "zeus" || key === "zeus-bridge") continue; // 导航与桥接自身不是工作模式
+    if (key === "zeus" || key === "zeus-bridge" || builtinPanelKeys.has(key)) continue;
     const modeId = `ext-${key}`;
     const staticInfo = staticScan.panels.get(key);
     const pref = prefOf(modeId);

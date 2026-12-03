@@ -64,8 +64,12 @@ function layoutActive(state) {
   return active ?? null;
 }
 function notifyTabs(state) {
-  if (!state.win || state.win.isDestroyed()) return;
-  state.win.webContents.send("zeus:tabs-changed");
+  // 广播给所有窗口：首页的最近列表、其他窗口的标签区都依赖此信号刷新
+  for (const entry of chromeByWindow.values()) {
+    if (entry.win && !entry.win.isDestroyed())
+      entry.win.webContents.send("zeus:tabs-changed");
+  }
+  void state;
 }
 function destroyWorkView(state, workId) {
   const entry = state.workViews.get(workId);
@@ -235,6 +239,7 @@ function createMainWindow() {
       backgroundThrottling: false,
     },
   });
+  chromeState(win);
   win.on("resize", () => {
     const state = chromeByWindow.get(win.id);
     if (state) layoutActive(state);
@@ -243,12 +248,21 @@ function createMainWindow() {
   return win;
 }
 function newWorkWindow(workId) {
-  if (!origin) return;
+  if (!origin) {
+    log("newWorkWindow: origin 尚未就绪，放弃");
+    return;
+  }
   const win = createMainWindow();
   chromeState(win);
   const target = new URL(origin + "/#/work/" + encodeURIComponent(workId));
   win.once("ready-to-show", () => win.show());
-  win.loadURL(target.href).catch((error) => log("work window load failed: " + error.message));
+  win.webContents.on("render-process-gone", (_event, details) => {
+    log(`work window renderer gone: ${details.reason}`);
+  });
+  win.loadURL(target.href).then(
+    () => log(`work window ${win.id} loaded ${target.href}`),
+    (error) => log("work window load failed: " + error.message),
+  );
 }
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
@@ -316,10 +330,22 @@ else {
         }
       };
       ipcMain.handle("zeus:open-work", (event, spec) => {
+        log(
+          `zeus:open-work target=${spec?.target} workId=${spec?.workId} trusted=${senderTrusted(event)} loopback=${(() => {
+            try {
+              return new URL(spec?.dshUrl ?? "x").hostname;
+            } catch {
+              return "bad-url";
+            }
+          })()}`,
+        );
         if (!senderTrusted(event) || !spec || typeof spec.workId !== "string") return false;
         if (!loopbackHttp(spec.dshUrl)) return false;
         const state = senderState(event);
-        if (!state) return false;
+        if (!state) {
+          log("zeus:open-work: 发起窗口未注册工作层状态，拒绝");
+          return false;
+        }
         if (spec.target === "window") {
           newWorkWindow(spec.workId);
           return true;

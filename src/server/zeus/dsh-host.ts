@@ -6,7 +6,8 @@
  * stdout 的 `dsh web: <url>` 行解析（printUrl 默认开启）。
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";import path from "node:path";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export type DshHostState = "stopped" | "starting" | "running" | "failed";
@@ -56,6 +57,75 @@ export function dshCliEntry(): string {
   if (!existsSync(candidate))
     throw new Error("未找到 DSH 运行入口（vendor/dsh-cli），请先执行 vendor/dsh-cli 安装步骤");
   return candidate;
+}
+
+/**
+ * 解析用于运行 DSH 宿主的真实 node 二进制。
+ * DSH 的原生加载器拒绝 Electron 运行时指纹（electron-as-node 不可用），
+ * 因此按优先级寻找真实 node.exe：显式 env → PATH → npx 缓存 → DSH 桌面运行时。
+ */
+export async function resolveDshNodeBinary(): Promise<string> {
+  const candidates: string[] = [];
+  if (process.env.ZEUS_DSH_NODE) candidates.push(process.env.ZEUS_DSH_NODE);
+  if (process.env.POROS_NODE_BINARY) candidates.push(process.env.POROS_NODE_BINARY);
+  candidates.push(process.platform === "win32" ? "node.exe" : "node");
+  const cache =
+    process.env.npm_config_cache ||
+    process.env.NPM_CONFIG_CACHE ||
+    (process.platform === "win32"
+      ? path.join(process.env.LOCALAPPDATA || "", "npm-cache")
+      : path.join(process.env.HOME || process.env.USERPROFILE || "", ".npm"));
+  if (cache) {
+    const npxDir = path.join(cache, "_npx");
+    try {
+      for (const name of readdirSync(npxDir)) {
+        candidates.push(
+          path.join(npxDir, name, "node_modules", "node", "bin", process.platform === "win32" ? "node.exe" : "node"),
+        );
+      }
+    } catch {
+      /* npx 缓存不存在则跳过 */
+    }
+  }
+  const dshRuntimeNode = path.join(
+    process.env.USERPROFILE || process.env.HOME || "",
+    ".dsh",
+    "dsh-runtimes",
+    "dsh-primary-runtime",
+    "dependencies",
+    "node",
+    "bin",
+    process.platform === "win32" ? "node.exe" : "node",
+  );
+  candidates.push(dshRuntimeNode);
+
+  for (const candidate of candidates) {
+    if (candidate === "node.exe" || candidate === "node") {
+      // PATH 探测：用 where/which 语义
+      const found = await new Promise<string | null>((resolve) => {
+        const lookup = spawn(
+          process.platform === "win32" ? "where.exe" : "which",
+          [candidate],
+          { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] },
+        );
+        let out = "";
+        lookup.stdout?.on("data", (chunk) => (out += chunk));
+        lookup.once("error", () => resolve(null));
+        lookup.once("close", (code) => {
+          if (code === 0) {
+            const first = out.split(/\r?\n/).find((line) => line.trim().length > 0);
+            resolve(first?.trim() ?? null);
+          } else resolve(null);
+        });
+      });
+      if (found) return found;
+      continue;
+    }
+    if (existsSync(candidate)) return candidate;
+  }
+  throw new Error(
+    "未找到可用的真实 node.exe（DSH 宿主不能运行在 Electron 运行时上）。可用 ZEUS_DSH_NODE 指定。",
+  );
 }
 
 export function zeusDshHome(): string {
@@ -115,6 +185,7 @@ class DshHostManager {
   private async start(): Promise<string> {
     const home = zeusDshHome();
     const entry = dshCliEntry();
+    const nodeBinary = await resolveDshNodeBinary();
     mkdirSync(home, { recursive: true });
     this.cleanupChild();
     this.state = "starting";
@@ -123,12 +194,14 @@ class DshHostManager {
     this.output = "";
     this.startedAt = Date.now();
 
-    const child = spawn(process.execPath, [entry, "--profile", this.profile, "--no-open"], {
+    const child = spawn(nodeBinary, [entry, "--profile", this.profile, "--no-open"], {
       cwd: workspaceRoot(),
       windowsHide: true,
       env: {
         ...process.env,
         DSH_HOME: home,
+        // 真实 node 运行（Electron 运行时指纹被 DSH 原生加载器拒绝）
+        ELECTRON_RUN_AS_NODE: "1",
         ...this.extraEnv,
       },
       stdio: ["ignore", "pipe", "pipe"],
@@ -154,8 +227,9 @@ class DshHostManager {
         this.child = null;
         if (this.state !== "stopped") {
           this.state = code === 0 ? "stopped" : "failed";
+          const tail = this.output.slice(-1200).trim();
           if (code !== 0 && !this.lastError)
-            this.lastError = `DSH 宿主进程退出（code=${code}），详情见启动日志`;
+            this.lastError = `DSH 宿主进程退出（code=${code}）${tail ? `，输出尾部：${tail}` : ""}`;
         }
       }
     });
