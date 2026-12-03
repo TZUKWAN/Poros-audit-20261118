@@ -129,4 +129,47 @@ export const zeusApi = {
       body: JSON.stringify({ models }),
     });
   },
+  async mcpServers(): Promise<{
+    servers: Array<{
+      id: string;
+      serverName: string;
+      transport: "stdio" | "http";
+      command?: string;
+      args?: string[];
+      env?: Record<string, string>;
+      url?: string;
+      failOnStartupError?: boolean;
+    }>;
+    parseError: string | null;
+  }> {
+    return request("/api/zeus/mcp");
+  },
+  async addMcpServer(spec: {
+    id: string;
+    serverName: string;
+    transport: "stdio" | "http";
+    command?: string;
+    args?: string[];
+    url?: string;
+  }): Promise<{ note: string }> {
+    return request("/api/zeus/mcp", { method: "POST", body: JSON.stringify(spec) });
+  },
+  async removeMcpServer(id: string): Promise<void> {
+    await request(`/api/zeus/mcp/${encodeURIComponent(id)}`, { method: "DELETE" });
+  },
+  async testMcpServer(spec: {
+    id: string;
+    serverName: string;
+    transport: "stdio" | "http";
+    command?: string;
+    args?: string[];
+    url?: string;
+  }): Promise<{
+    result: {
+      handshake: { ok: boolean; detail: string; serverInfo: string | null };
+      tools: { ok: boolean; detail: string; names: string[] };
+    };
+  }> {
+    return request("/api/zeus/mcp/test", { method: "POST", body: JSON.stringify(spec) });
+  },
 };

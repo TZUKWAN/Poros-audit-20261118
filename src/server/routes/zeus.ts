@@ -20,6 +20,13 @@ import {
   type ModelSettings,
 } from "../zeus/settings.js";
 import { testMagpieConnection, DEFAULT_MAGPIE_BASEURL, type MagpieConfig } from "../zeus/magpie.js";
+import {
+  listMcpServers,
+  upsertMcpServer,
+  removeMcpServer,
+  testMcpServer,
+  type McpServerSpec,
+} from "../zeus/mcp.js";
 
 const modeIdSchema = z.string().min(1).max(120);
 
@@ -383,5 +390,58 @@ export async function registerZeusRoutes(app: FastifyInstance) {
     }
     const saved = await writeSettings<ModelSettings>(p, "model", { ...current, appliedToHost: true });
     return { ok: true, value: saved, host: dshHost.status() };
+  });
+
+  // ---------- MCP 管理（规范 §7.4/§8，T22）----------
+  const mcpSpecSchema = z
+    .object({
+      id: z.string().regex(/^[A-Za-z0-9._-]+$/).max(80),
+      serverName: z.string().min(1).max(120),
+      transport: z.enum(["stdio", "http"]),
+      command: z.string().max(500).optional(),
+      args: z.array(z.string().max(500)).max(50).optional(),
+      env: z.record(z.string(), z.string().max(2000)).optional(),
+      url: z.string().max(500).optional(),
+      failOnStartupError: z.boolean().default(false),
+    })
+    .refine(
+      (value) => (value.transport === "stdio" ? Boolean(value.command) : Boolean(value.url)),
+      { message: "stdio 需要 command；http 需要 url" },
+    );
+
+  app.get("/api/zeus/mcp", async (req, reply) => {
+    const p = requirePrincipal(req, reply);
+    if (!p) return;
+    const { servers, parseError } = listMcpServers();
+    return { ok: true, servers, parseError };
+  });
+
+  app.post("/api/zeus/mcp", async (req, reply) => {
+    const p = requirePrincipal(req, reply);
+    if (!p) return;
+    if (!["ADMIN", "BUILDER"].includes(p.role))
+      throw new ApiError(403, "添加 MCP 需要 ADMIN/BUILDER 角色");
+    const spec = mcpSpecSchema.parse(req.body) as unknown as McpServerSpec;
+    upsertMcpServer(spec);
+    return { ok: true, note: "已写入 ZEUS 档案；宿主重启后由 DSH 原生 MCP 客户端装载" };
+  });
+
+  app.delete("/api/zeus/mcp/:id", async (req, reply) => {
+    const p = requirePrincipal(req, reply);
+    if (!p) return;
+    if (!["ADMIN", "BUILDER"].includes(p.role))
+      throw new ApiError(403, "移除 MCP 需要 ADMIN/BUILDER 角色");
+    const id = z.string().regex(/^[A-Za-z0-9._-]+$/).max(80).parse((req.params as { id: string }).id);
+    const { removed } = removeMcpServer(id);
+    if (!removed) throw new ApiError(404, "未找到该 MCP 服务器");
+    return { ok: true };
+  });
+
+  app.post("/api/zeus/mcp/test", async (req, reply) => {
+    const p = requirePrincipal(req, reply);
+    if (!p) return;
+    const spec = mcpSpecSchema.parse(req.body) as unknown as McpServerSpec;
+    const result = await testMcpServer(spec);
+    return { ok: true, result };
   });
 }

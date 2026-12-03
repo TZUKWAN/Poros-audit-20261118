@@ -474,12 +474,7 @@ function ExtensionsSection({
           <p className="mt-2 text-xs text-[#9a978f]">技能清单来自宿主运行时；管理界面接入进行中（见交付说明剩余事项）。</p>
         </div>
       )}
-      {tab === "mcp" && (
-        <div className="mt-3 text-sm text-[#6b695f]">
-          <p>MCP 通过 DSH 原生 MCP 客户端连接（本地命令或远程地址），握手返回的工具清单按模式绑定。</p>
-          <p className="mt-2 text-xs text-[#9a978f]">MCP 管理界面接入进行中（见交付说明剩余事项）。</p>
-        </div>
-      )}
+      {tab === "mcp" && <McpSection />}
     </div>
   );
 }
@@ -540,8 +535,226 @@ function AccountSection({
   );
 }
 
-function AboutSection({ onOpenLegacy }: { onOpenLegacy: (tab: string) => void }) {
-  const [health, setHealth] = useState<string>("");
+function McpSection() {
+  const [servers, setServers] = useState<Array<{
+    id: string;
+    serverName: string;
+    transport: "stdio" | "http";
+    command?: string;
+    args?: string[];
+    url?: string;
+  }> | null>(null);
+  const [parseError, setParseError] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [form, setForm] = useState({
+    id: "",
+    serverName: "",
+    transport: "stdio" as "stdio" | "http",
+    command: "",
+    args: "",
+    url: "",
+  });
+  const [testing, setTesting] = useState<string | null>(null);
+  const [testResult, setTestResult] = useState<Record<string, { handshake: { ok: boolean; detail: string; serverInfo: string | null }; tools: { ok: boolean; detail: string; names: string[] } }>>({});
+
+  const refresh = () => {
+    void zeusApi.mcpServers().then(({ servers, parseError }) => {
+      setServers(servers);
+      setParseError(parseError);
+    }).catch((f: Error) => setError(f.message));
+  };
+  useEffect(refresh, []);
+
+  const add = async () => {
+    setError("");
+    setNotice("");
+    try {
+      const spec = {
+        id: form.id.trim(),
+        serverName: form.serverName.trim() || form.id.trim(),
+        transport: form.transport,
+        command: form.transport === "stdio" ? form.command.trim() : undefined,
+        args: form.transport === "stdio" && form.args.trim()
+          ? form.args.trim().split(/\s+/)
+          : undefined,
+        url: form.transport === "http" ? form.url.trim() : undefined,
+      };
+      const { note } = await zeusApi.addMcpServer(spec);
+      setNotice(note);
+      refresh();
+    } catch (failure) {
+      setError((failure as Error).message);
+    }
+  };
+
+  const remove = async (id: string) => {
+    setError("");
+    try {
+      await zeusApi.removeMcpServer(id);
+      refresh();
+    } catch (failure) {
+      setError((failure as Error).message);
+    }
+  };
+
+  const test = async (spec: {
+    id: string;
+    serverName: string;
+    transport: "stdio" | "http";
+    command?: string;
+    args?: string[];
+    url?: string;
+  }) => {
+    setTesting(spec.id);
+    setError("");
+    try {
+      const { result } = await zeusApi.testMcpServer(spec);
+      setTestResult((current) => ({ ...current, [spec.id]: result }));
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally {
+      setTesting(null);
+    }
+  };
+
+  const argsFor = (server: { command?: string; args?: string[]; url?: string }) =>
+    server.args?.join(" ") ?? "";
+
+  return (
+    <div>
+      <h2 className="text-lg font-semibold text-[#1d2b24]">MCP</h2>
+      <p className="mt-1 text-sm text-[#6b695f]">
+        添加本地命令或远程地址；「测试」执行真实握手（initialize → tools/list）。写档案的条目在宿主重启后由 DSH 原生 MCP 客户端装载。
+      </p>
+      {error && <p role="alert" className="mt-2 text-sm text-[#a1301c]">{error}</p>}
+      {notice && <p role="status" className="mt-2 text-sm text-[#1d5c47]">{notice}</p>}
+      {parseError && (
+        <p className="mt-2 rounded-xl border border-[#d9c9a0] bg-[#fdf8ec] px-3 py-2 text-sm text-[#8a6d1f]">
+          档案 patch 含无法解析的手工内容（如 !!js 表达式），列表不可用；为避免覆盖未提供增删：{parseError}
+        </p>
+      )}
+      <ul className="mt-3 divide-y divide-[#eeece6]">
+        {(servers ?? []).map((server) => {
+          const result = testResult[server.id];
+          return (
+            <li key={server.id} className="py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm text-[#1d2b24]">
+                    {server.serverName}
+                    <span className="ml-1 text-[#8a887f]">· {server.transport}</span>
+                  </p>
+                  <p className="mt-0.5 max-w-[420px] truncate text-xs text-[#9a978f]">
+                    {server.transport === "stdio"
+                      ? `${server.command} ${argsFor(server)}`.trim()
+                      : server.url}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 text-xs">
+                  <button
+                    className="min-h-7 rounded-lg border border-[#e0ded8] px-2 hover:bg-[#f4f3ef] disabled:opacity-60"
+                    disabled={testing === server.id}
+                    onClick={() => void test(server)}
+                  >
+                    {testing === server.id ? "握手中…" : "测试连接"}
+                  </button>
+                  <button
+                    className="min-h-7 rounded-lg border border-[#e0ded8] px-2 text-[#a1301c] hover:bg-[#fdf1ed]"
+                    onClick={() => void remove(server.id)}
+                  >
+                    移除
+                  </button>
+                </div>
+              </div>
+              {result && (
+                <div className="mt-2 rounded-lg border border-[#e0ded8] bg-white p-2.5 text-xs">
+                  <p className={result.handshake.ok ? "text-[#1d5c47]" : "text-[#a1301c]"}>
+                    握手：{result.handshake.detail}
+                    {result.handshake.serverInfo ? `（${result.handshake.serverInfo}）` : ""}
+                  </p>
+                  <p className={result.tools.ok ? "text-[#1d5c47]" : "text-[#a1301c]"}>
+                    工具：{result.tools.detail}
+                    {result.tools.names.length > 0 ? ` — ${result.tools.names.join(", ")}` : ""}
+                  </p>
+                </div>
+              )}
+            </li>
+          );
+        })}
+        {servers !== null && servers.length === 0 && !parseError && (
+          <li className="py-3 text-sm text-[#8a887f]">尚未添加 MCP 服务器。</li>
+        )}
+      </ul>
+      <div className="mt-4 rounded-xl border border-[#e0ded8] bg-white p-3">
+        <p className="text-sm font-medium text-[#1d2b24]">添加 MCP 服务器</p>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <input
+            aria-label="标识（id）"
+            placeholder="标识（id，如 my-mcp）"
+            className="h-9 rounded-lg border border-[#e0ded8] px-3 text-sm"
+            value={form.id}
+            onChange={(event) => setForm({ ...form, id: event.target.value })}
+          />
+          <input
+            aria-label="显示名"
+            placeholder="显示名（可选）"
+            className="h-9 rounded-lg border border-[#e0ded8] px-3 text-sm"
+            value={form.serverName}
+            onChange={(event) => setForm({ ...form, serverName: event.target.value })}
+          />
+          <select
+            aria-label="传输类型"
+            className="h-9 rounded-lg border border-[#e0ded8] bg-white px-2 text-sm"
+            value={form.transport}
+            onChange={(event) => setForm({ ...form, transport: event.target.value as "stdio" | "http" })}
+          >
+            <option value="stdio">stdio（本地命令）</option>
+            <option value="http">http（远程地址）</option>
+          </select>
+          {form.transport === "stdio" ? (
+            <>
+              <input
+                aria-label="命令"
+                placeholder="命令（如 node server.js）"
+                className="h-9 rounded-lg border border-[#e0ded8] px-3 text-sm"
+                value={form.command}
+                onChange={(event) => setForm({ ...form, command: event.target.value })}
+              />
+              <input
+                aria-label="参数"
+                placeholder="参数（空格分隔）"
+                className="h-9 rounded-lg border border-[#e0ded8] px-3 text-sm sm:col-span-2"
+                value={form.args}
+                onChange={(event) => setForm({ ...form, args: event.target.value })}
+              />
+            </>
+          ) : (
+            <input
+              aria-label="远程地址"
+              placeholder="http://host:port/mcp"
+              className="h-9 rounded-lg border border-[#e0ded8] px-3 text-sm sm:col-span-2"
+              value={form.url}
+              onChange={(event) => setForm({ ...form, url: event.target.value })}
+            />
+          )}
+        </div>
+        <button
+          className="mt-3 min-h-8 rounded-lg bg-[#eaf3ec] px-3.5 text-sm font-semibold text-[#1d5c47] hover:bg-[#dcebe0] disabled:opacity-60"
+          disabled={!form.id.trim() || (form.transport === "stdio" ? !form.command.trim() : !form.url.trim())}
+          onClick={() => void add()}
+        >
+          写入档案
+        </button>
+        <p className="mt-2 text-xs text-[#9a978f]">
+          写入后需重启宿主（模型页「连接并应用」或扩展页宿主操作）才会由 DSH 装载；此处「测试连接」与装载无关，直接执行真实握手。
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function AboutSection({ onOpenLegacy }: { onOpenLegacy: (tab: string) => void }) {  const [health, setHealth] = useState<string>("");
   useEffect(() => {
     void api<{ ok: boolean; service: string }>("GET", "/api/health").then(
       (r) => setHealth(r.ok ? "服务正常" : "服务异常"),
