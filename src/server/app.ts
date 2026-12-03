@@ -19,6 +19,8 @@ import { validateEnvironment } from "./env.js";
 import type { RunnerDeps } from "./runner.js";
 import { assertS3Private } from "./storage.js";
 import { registerConversationRoutes } from "./conversations.js";
+import { registerZeusRoutes } from "./routes/zeus.js";
+import { dshHost } from "./zeus/dsh-host.js";
 import { registerIdeRoutes } from "./ide/routes.js";
 import { startIdeWorker } from "./ide/engine.js";
 import { registerIdeSettings } from "./ide/settings.js";
@@ -73,7 +75,9 @@ export async function buildApp(
         "content-security-policy",
         preview
           ? "frame-ancestors 'self'; sandbox allow-scripts"
-          : "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
+          : // frame-src 放行本机回环：工作视图以 iframe/WebContentsView 装载
+            // 本机 DSH 原生宿主（规范 §4/§9.2）。仅限 loopback，不放开远程来源。
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src http://127.0.0.1:* http://localhost:*; frame-ancestors 'none'",
       );
     if (
       req.url.startsWith("/api/") ||
@@ -83,13 +87,14 @@ export async function buildApp(
       reply.header("cache-control", "no-store");
     return payload;
   });
-  app.get("/api/health", async () => ({ ok: true, service: "poros" }));
+  app.get("/api/health", async () => ({ ok: true, service: "zeus" }));
   await app.register(registerRoutes);
   await app.register(registerIntegrationRoutes);
   await app.register(registerProjectRoutes);
   await app.register(registerFileRoutes);
   await app.register(registerCapabilityRoutes);
   await app.register(registerConversationRoutes);
+  await app.register(registerZeusRoutes);
   await app.register(registerIdeRoutes);
   await app.register(registerIdeSettings);
   await app.register(registerIdePreview);
@@ -114,6 +119,8 @@ export async function buildApp(
     app.addHook("preClose", async () => {
       await ideWorker.stop();
       await worker.stop();
+      // ZEUS 专属 DSH 宿主由本进程派生；退出时一并停止，避免孤儿进程累积
+      await dshHost.stop();
     });
   }
   return app;

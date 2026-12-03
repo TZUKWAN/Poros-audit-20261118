@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Menu, dialog, session } = require("electron");
+const { app, BrowserWindow, WebContentsView, ipcMain, Menu, dialog, session } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
@@ -35,6 +35,79 @@ const trusted = (url) => {
     return false;
   }
 };
+
+// ===== ZEUS 工作视图层（P3）：每窗口独立管理，工作视图为独立 WebContentsView =====
+// 隔离依据（规范 §9.2）：每个工作一个 session partition（persist:work-<workId>），
+// 第三方插件前端的 localStorage/存储互不可见，避免并行工作串用前端全局状态。
+const chromeByWindow = new Map(); // windowId -> { workViews: Map<workId, WorkView>, activeWorkId, chromeHeight }
+function chromeState(win) {
+  let state = chromeByWindow.get(win.id);
+  if (!state) {
+    state = { win, workViews: new Map(), activeWorkId: null, chromeHeight: 0 };
+    chromeByWindow.set(win.id, state);
+  }
+  return state;
+}
+function contentAreaHeight(win) {
+  return win.getContentSize()[1];
+}
+function layoutActive(state) {
+  const active = state.activeWorkId ? state.workViews.get(state.activeWorkId) : null;
+  for (const [workId, entry] of state.workViews) {
+    const shown = workId === state.activeWorkId;
+    entry.view.setVisible(shown);
+    if (shown) {
+      const height = Math.max(0, contentAreaHeight(state.win) - state.chromeHeight);
+      entry.view.setBounds({ x: 0, y: state.chromeHeight, width: state.win.getContentSize()[0], height });
+    }
+  }
+  return active ?? null;
+}
+function notifyTabs(state) {
+  if (!state.win || state.win.isDestroyed()) return;
+  state.win.webContents.send("zeus:tabs-changed");
+}
+function destroyWorkView(state, workId) {
+  const entry = state.workViews.get(workId);
+  if (!entry) return;
+  state.workViews.delete(workId);
+  try {
+    state.win.contentView.removeChildView(entry.view);
+  } catch {}
+  try {
+    entry.view.webContents.close();
+  } catch {}
+  if (state.activeWorkId === workId) {
+    state.activeWorkId = null;
+    const first = state.workViews.keys().next();
+    if (!first.done) state.activeWorkId = first.value;
+  }
+  layoutActive(state);
+  notifyTabs(state);
+}
+function createWorkView(state, spec) {
+  const view = new WebContentsView({
+    webPreferences: {
+      partition: `persist:work-${spec.workId}`,
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      backgroundThrottling: false,
+    },
+  });
+  session.fromPartition(`persist:work-${spec.workId}`).setPermissionRequestHandler((_c, _p, cb) => cb(false));
+  session.fromPartition(`persist:work-${spec.workId}`).setPermissionCheckHandler(() => false);
+  view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  state.win.contentView.addChildView(view);
+  const entry = { view, spec };
+  state.workViews.set(spec.workId, entry);
+  view.webContents.on("render-process-gone", (_event, details) => {
+    log(`work view crashed (${spec.workId}): ${details.reason}`);
+    destroyWorkView(state, spec.workId);
+  });
+  return entry;
+}
+
 async function prepare() {
   const env = { ...process.env, ELECTRON_RUN_AS_NODE: "1", POROS_IDE_PROFILE: profile };
   if (app.isPackaged) delete env.POROS_NODE_BINARY;
@@ -141,6 +214,42 @@ async function start() {
   await window.loadURL(url.href);
   log("IDE window loaded");
 }
+function createMainWindow() {
+  const win = new BrowserWindow({
+    title: "ZEUS",
+    width: 1366,
+    height: 900,
+    minWidth: 960,
+    minHeight: 640,
+    show: false,
+    autoHideMenuBar: true,
+    backgroundColor: "#faf9f6",
+    icon: path.join(workspace, "src/server/public/icons/poros-192.png"),
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      // Runs and event updates continue when the native window is minimized.
+      backgroundThrottling: false,
+    },
+  });
+  win.on("resize", () => {
+    const state = chromeByWindow.get(win.id);
+    if (state) layoutActive(state);
+  });
+  win.on("closed", () => chromeByWindow.delete(win.id));
+  return win;
+}
+function newWorkWindow(workId) {
+  if (!origin) return;
+  const win = createMainWindow();
+  chromeState(win);
+  const target = new URL(origin + "/#/work/" + encodeURIComponent(workId));
+  win.once("ready-to-show", () => win.show());
+  win.loadURL(target.href).catch((error) => log("work window load failed: " + error.message));
+}
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", () => {
@@ -169,26 +278,7 @@ else {
           },
         ]),
       );
-      window = new BrowserWindow({
-        title: "ZEUS",
-        width: 1366,
-        height: 900,
-        minWidth: 960,
-        minHeight: 640,
-        show: false,
-        autoHideMenuBar: true,
-        backgroundColor: "#faf9f6",
-        icon: path.join(workspace, "src/server/public/icons/poros-192.png"),
-        webPreferences: {
-          preload: path.join(__dirname, "preload.cjs"),
-          contextIsolation: true,
-          nodeIntegration: false,
-          sandbox: true,
-          webSecurity: true,
-          // Runs and event updates continue when the native window is minimized.
-          backgroundThrottling: false,
-        },
-      });
+      window = createMainWindow();
       session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) =>
         callback(false),
       );
@@ -208,6 +298,113 @@ else {
           token = null;
         } else event.returnValue = null;
       });
+
+      // ===== ZEUS 工作视图 IPC（仅可信顶层页面；工作视图无 preload，无法调用） =====
+      const senderState = (event) => {
+        const win = BrowserWindow.fromWebContents(event.sender);
+        if (!win) return null;
+        const state = chromeByWindow.get(win.id);
+        return state ?? null;
+      };
+      const senderTrusted = (event) => trusted(event.senderFrame?.url ?? "");
+      const loopbackHttp = (value) => {
+        try {
+          const url = new URL(value);
+          return url.protocol === "http:" && (url.hostname === "127.0.0.1" || url.hostname === "localhost");
+        } catch {
+          return false;
+        }
+      };
+      ipcMain.handle("zeus:open-work", (event, spec) => {
+        if (!senderTrusted(event) || !spec || typeof spec.workId !== "string") return false;
+        if (!loopbackHttp(spec.dshUrl)) return false;
+        const state = senderState(event);
+        if (!state) return false;
+        if (spec.target === "window") {
+          newWorkWindow(spec.workId);
+          return true;
+        }
+        let entry = state.workViews.get(spec.workId);
+        if (!entry) {
+          const panelUrl = new URL(spec.dshUrl);
+          panelUrl.searchParams.set("zeusPanel", String(spec.panelKey ?? "conversation"));
+          panelUrl.searchParams.set("zeusWork", spec.workId);
+          entry = createWorkView(state, { ...spec, url: panelUrl.href });
+          void entry.view.webContents.loadURL(panelUrl.href).catch((error) => {
+            log(`work view load failed (${spec.workId}): ` + error.message);
+          });
+        }
+        state.activeWorkId = spec.workId;
+        entry.spec = { ...spec };
+        layoutActive(state);
+        notifyTabs(state);
+        return true;
+      });
+      ipcMain.handle("zeus:close-work", (event, { workId }) => {
+        if (!senderTrusted(event) || typeof workId !== "string") return false;
+        const state = senderState(event);
+        if (!state) return false;
+        destroyWorkView(state, workId);
+        return true;
+      });
+      ipcMain.handle("zeus:show-work", (event, { workId }) => {
+        if (!senderTrusted(event) || typeof workId !== "string") return false;
+        const mine = senderState(event);
+        for (const state of chromeByWindow.values()) {
+          if (state.workViews.has(workId)) {
+            if (state === mine) {
+              state.activeWorkId = workId;
+              layoutActive(state);
+              notifyTabs(state);
+            } else {
+              if (state.win.isMinimized()) state.win.restore();
+              state.win.show();
+              state.win.focus();
+              state.win.webContents.send("zeus:focus-work", { workId });
+            }
+            return true;
+          }
+        }
+        return false;
+      });
+      ipcMain.handle("zeus:detach-work", (event, { workId }) => {
+        if (!senderTrusted(event) || typeof workId !== "string") return false;
+        const state = senderState(event);
+        if (!state || !state.workViews.has(workId)) return false;
+        destroyWorkView(state, workId);
+        newWorkWindow(workId);
+        return true;
+      });
+      ipcMain.handle("zeus:list-tabs", (event) => {
+        if (!senderTrusted(event)) return [];
+        const mine = senderState(event);
+        const tabs = [];
+        for (const state of chromeByWindow.values()) {
+          for (const [workId, entry] of state.workViews) {
+            tabs.push({
+              workId,
+              title: entry.spec.title ?? workId,
+              modeName: entry.spec.modeName ?? "",
+              windowId: state.win.id,
+              active: state === mine && state.activeWorkId === workId,
+            });
+          }
+        }
+        return tabs;
+      });
+      ipcMain.handle("zeus:set-chrome-height", (event, { height }) => {
+        if (!senderTrusted(event) || !Number.isFinite(height)) return false;
+        const state = senderState(event);
+        if (!state) return false;
+        state.chromeHeight = Math.max(0, Math.round(height));
+        layoutActive(state);
+        return true;
+      });
+      ipcMain.handle("zeus:get-window-id", (event) => {
+        const state = senderState(event);
+        return state ? state.win.id : null;
+      });
+
       window.once("ready-to-show", () => {
         if (!headless) window.show();
       });
@@ -232,6 +429,10 @@ else {
       event.preventDefault();
       closing = true;
       void (async () => {
+        for (const state of chromeByWindow.values()) {
+          for (const workId of [...state.workViews.keys()]) destroyWorkView(state, workId);
+        }
+        chromeByWindow.clear();
         if (setupChild?.pid)
           await new Promise((resolve) => {
             const stop = spawn(

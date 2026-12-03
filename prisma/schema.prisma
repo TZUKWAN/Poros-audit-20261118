@@ -101,6 +101,7 @@ model Organization {
   rules     JudgmentRule[]
   conversations Conversation[]
   designs   DesignDraft[]
+  works     Work[]
 }
 
 model Membership {
@@ -575,4 +576,56 @@ model IdeJob {
   updatedAt       DateTime      @updatedAt
   @@unique([workspaceId, requestKey])
   @@index([status, createdAt])
+}
+
+// ===== ZEUS 个人工作台（规范 V1 §3.2/§3.3/§6/§7/附录A）=====
+// 一项工作的固定身份：改名不换 ID；窗口/标签只负责显示这项工作。
+enum WorkStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+model Work {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  modeId         String // 动态模式目录中的稳定身份（modeId）
+  title          String // 工作名称（W02 就地重命名不改 ID）
+  status         WorkStatus   @default(ACTIVE)
+  conversationId String? @unique // 绑定的持续会话（会话关联；模式无会话时为空）
+  artifactRef    Json? // 模式内实际作品引用 {kind, id, name, revision...}；无文件作品允许为空
+  viewState      Json         @default("{}") // 视图状态：选区、滚动、分栏（拆窗并回保留）
+  draft          String       @default("") // 未发送草稿（A04：切换窗口/设置不丢失）
+  stopRequested  Boolean      @default(false) // 停止请求已发出（A06 停止中状态）
+  lastOpenedAt   DateTime     @updatedAt
+  createdBy      String
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, modeId, status, lastOpenedAt])
+  @@index([organizationId, createdBy, lastOpenedAt])
+}
+
+// 用户对模式的固定与排序（H03；与插件声明分开保存，更新/重装不重置）
+model ModePreference {
+  organizationId   String
+  userId           String
+  modeId           String
+  pinned           Boolean  @default(false)
+  pinOrder         Int? // 常用区用户顺序
+  hidden           Boolean  @default(false) // 用户从全部目录隐藏（可恢复）
+  categoryOverride String?
+  updatedAt        DateTime @updatedAt
+
+  @@id([organizationId, userId, modeId])
+}
+
+// ZEUS 外壳设置（§7 六类设置的持久化；一般开关即时保存）
+model ZeusSetting {
+  organizationId String
+  userId         String
+  key            String // general | model | files | extensions | about
+  value          Json
+  updatedAt      DateTime @updatedAt
+
+  @@id([organizationId, userId, key])
 }

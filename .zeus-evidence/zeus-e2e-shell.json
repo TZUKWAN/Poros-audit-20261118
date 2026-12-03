@@ -1,0 +1,65 @@
+[
+ {
+  "name": "登录",
+  "ok": true,
+  "detail": "owner@poros.local"
+ },
+ {
+  "name": "目录包含首批六模式",
+  "ok": true,
+  "detail": "modes=competition,research,simulation,modeling,feed,ppt"
+ },
+ {
+  "name": "静态扫描给出可用性",
+  "ok": true,
+  "detail": "registrySource=static"
+ },
+ {
+  "name": "Magpie 真实测试",
+  "ok": true,
+  "detail": "连通=网关可达 目录=发现 11 个模型(11) 生成=流式生成已确认（首块 642ms）"
+ },
+ {
+  "name": "首页渲染模式卡片",
+  "ok": true,
+  "detail": "cards=6"
+ },
+ {
+  "name": "搜索命中目录",
+  "ok": true,
+  "detail": "建模→1 卡片"
+ },
+ {
+  "name": "开始工作触发",
+  "ok": true,
+  "detail": "已点击"
+ },
+ {
+  "name": "工作视图装载 DSH 面板",
+  "ok": true,
+  "detail": "iframe 已出现"
+ },
+ {
+  "name": "面板文档标题",
+  "ok": false,
+  "detail": ""
+ },
+ {
+  "name": "工作改名且 ID 不变",
+  "ok": true,
+  "detail": "id=cmx7wp0iu0001gd0gwg1irw9v"
+ },
+ {
+  "name": "固定到常用",
+  "ok": true
+ },
+ {
+  "name": "固定持久化读取",
+  "ok": true
+ },
+ {
+  "name": "页面控制台错误",
+  "ok": false,
+  "detail": "Framing 'http://127.0.0.1:61471/' violates the following Content Security Policy directive: \"default-src 'self'\". The request has been blocked. Note that 'frame-src' was not explicitly set, so 'defaul"
+ }
+]
