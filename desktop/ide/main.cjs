@@ -240,6 +240,11 @@ function createMainWindow() {
     },
   });
   chromeState(win);
+  // 所有窗口的顶层页面都限制在本机应用源内：DSH 面板视图经 contentView 承载，
+  // iframe 内的客户端尝试 top 跳转时必须拦截（否则 chrome 页会被换成 DSH 页面）。
+  win.webContents.on("will-navigate", (event, url) => {
+    if (!trusted(url)) event.preventDefault();
+  });
   win.on("resize", () => {
     const state = chromeByWindow.get(win.id);
     if (state) layoutActive(state);
@@ -253,7 +258,6 @@ function newWorkWindow(workId) {
     return;
   }
   const win = createMainWindow();
-  chromeState(win);
   const target = new URL(origin + "/#/work/" + encodeURIComponent(workId));
   win.once("ready-to-show", () => win.show());
   win.webContents.on("render-process-gone", (_event, details) => {

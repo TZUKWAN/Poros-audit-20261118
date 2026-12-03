@@ -291,14 +291,19 @@ function ZeusApp({
     currentWork ? modes.find((m) => m.modeId === currentWork.modeId) ?? null : null;
 
   const renderEmbed = useCallback(
-    (url: string) => (
-      <iframe
-        title="模式专业界面"
-        src={url}
-        className="absolute inset-0 h-full w-full border-0 bg-white"
-        allow="clipboard-read; clipboard-write"
-      />
-    ),
+    (url: string) => {
+      // 桌面端：面板经 WebContentsView（独立分区）承载，不渲染 iframe 免得
+      // 同一 DSH 客户端双实例加载；浏览器端才用 iframe。
+      if (isDesktop()) return null;
+      return (
+        <iframe
+          title="模式专业界面"
+          src={url}
+          className="absolute inset-0 h-full w-full border-0 bg-white"
+          allow="clipboard-read; clipboard-write"
+        />
+      );
+    },
     [],
   );
 

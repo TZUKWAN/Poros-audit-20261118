@@ -140,12 +140,14 @@ try {
     throw new Error("工作窗口未创建，诊断信息见上一条");
   }
   record("新工作默认开独立窗口", true, `windows=${await windowCount()}`);
-  // 等待新窗口的页面就绪（Playwright 侧窗口列表可能有短暂竞态）
+  // 等待新窗口的 chrome 页面就绪：按 URL 含 #/work/ 识别（windows() 会把
+  // WebContentsView 的页面一并返回，last 不一定是 chrome 页）
   let workPageResolved = null;
   for (let i = 0; i < 30 && !workPageResolved; i += 1) {
     const windows = app.windows();
-    if (windows.length >= 2) workPageResolved = windows[windows.length - 1];
-    else await new Promise((resolve) => setTimeout(resolve, 1000));
+    workPageResolved =
+      windows.find((w) => w.url().includes("#/work/")) ?? null;
+    if (!workPageResolved) await new Promise((resolve) => setTimeout(resolve, 1000));
   }
   if (!workPageResolved) throw new Error("未能获取新窗口页面");
   workPage = workPageResolved;
