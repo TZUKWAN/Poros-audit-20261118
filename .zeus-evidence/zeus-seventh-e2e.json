@@ -1,0 +1,32 @@
+[
+ {
+  "name": "目录含第七外部模式",
+  "ok": true,
+  "detail": "source=zeus-seventh-mode v0.1.0"
+ },
+ {
+  "name": "第七模式工作打开",
+  "ok": true,
+  "detail": "iframe 已装载"
+ },
+ {
+  "name": "面板指向 DSH 宿主",
+  "ok": true,
+  "detail": "http://127.0.0.1:57063/"
+ },
+ {
+  "name": "第七模式专业界面渲染",
+  "ok": true,
+  "detail": "按钮可见"
+ },
+ {
+  "name": "面板真实执行回显",
+  "ok": true,
+  "detail": "5:22:58 AM · 第七模式-1"
+ },
+ {
+  "name": "页面控制台错误",
+  "ok": true,
+  "detail": "0 条"
+ }
+]

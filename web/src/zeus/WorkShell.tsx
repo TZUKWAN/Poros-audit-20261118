@@ -318,11 +318,10 @@ export function WorkShell({
 }
 
 function useMemoPanelUrl(dshUrl: string | null, panelKey: string | undefined, workId: string) {
-  return (
-    dshUrl && panelKey
-      ? `${dshUrl}${dshUrl.includes("?") ? "&" : "?"}zeusPanel=${encodeURIComponent(panelKey)}&zeusWork=${encodeURIComponent(workId)}`
-      : null
-  );
+  // 用 hash 传参：DSH token 握手重定向会剥查询串，hash 保留（zeus-bridge 解析）
+  return dshUrl && panelKey
+    ? `${dshUrl}#zeusPanel=${encodeURIComponent(panelKey)}&zeusWork=${encodeURIComponent(workId)}`
+    : null;
 }
 
 function defaultEmbed(url: string): React.ReactNode {

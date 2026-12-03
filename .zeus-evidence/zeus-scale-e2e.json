@@ -1,0 +1,66 @@
+[
+ {
+  "name": "目录浏览不启动宿主",
+  "ok": true,
+  "detail": "state=stopped"
+ },
+ {
+  "name": "API 规模 30",
+  "ok": true,
+  "detail": "总计=37 测试=30 真实=7"
+ },
+ {
+  "name": "搜索覆盖第 30 项",
+  "ok": true,
+  "detail": "规模测试模式 30"
+ },
+ {
+  "name": "API 规模 100",
+  "ok": true,
+  "detail": "总计=107 测试=100 真实=7"
+ },
+ {
+  "name": "搜索覆盖第 100 项",
+  "ok": true,
+  "detail": "规模测试模式 100"
+ },
+ {
+  "name": "API 规模 200",
+  "ok": true,
+  "detail": "总计=207 测试=200 真实=7"
+ },
+ {
+  "name": "搜索覆盖第 200 项",
+  "ok": true,
+  "detail": "规模测试模式 200"
+ },
+ {
+  "name": "200 项目录分批显示",
+  "ok": true,
+  "detail": "首批 12 项"
+ },
+ {
+  "name": "规模测试标识横幅",
+  "ok": true
+ },
+ {
+  "name": "显示更多分批加载",
+  "ok": true,
+  "detail": "当前 48 项"
+ },
+ {
+  "name": "200 项全量渲染",
+  "ok": true,
+  "detail": "卡片 207"
+ },
+ {
+  "name": "200 项中搜索",
+  "ok": true,
+  "detail": "命中 1"
+ },
+ {
+  "name": "规模渲染页面错误",
+  "ok": true,
+  "detail": "0 条"
+ }
+]

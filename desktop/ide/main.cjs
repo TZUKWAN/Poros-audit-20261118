@@ -353,8 +353,8 @@ else {
         let entry = state.workViews.get(spec.workId);
         if (!entry) {
           const panelUrl = new URL(spec.dshUrl);
-          panelUrl.searchParams.set("zeusPanel", String(spec.panelKey ?? "conversation"));
-          panelUrl.searchParams.set("zeusWork", spec.workId);
+          // hash 传参：token 握手重定向剥查询串
+          panelUrl.hash = `zeusPanel=${encodeURIComponent(String(spec.panelKey ?? "conversation"))}&zeusWork=${encodeURIComponent(spec.workId)}`;
           entry = createWorkView(state, { ...spec, url: panelUrl.href });
           void entry.view.webContents.loadURL(panelUrl.href).catch((error) => {
             log(`work view load failed (${spec.workId}): ` + error.message);

@@ -38,9 +38,11 @@ type ZeusSection =
   | { kind: "settings"; category: string };
 
 function readZeusSection(): ZeusSection | null {
-  const hash = window.location.hash.replace(/^#\/?/, "");
-  if (hash === "" || hash === "home") return { kind: "home" };
-  const [section, id] = hash.split("/");
+  const raw = window.location.hash.replace(/^#\/?/, "");
+  if (raw === "") return { kind: "home" };
+  const hashPath = raw.split("?")[0]!;
+  if (hashPath === "home") return { kind: "home" };
+  const [section, id] = hashPath.split("/");
   if (section === "work" && id) return { kind: "work", workId: decodeURIComponent(id) };
   if (section === "settings")
     return { kind: "settings", category: id && id.length > 0 ? id : "general" };

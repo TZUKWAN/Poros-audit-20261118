@@ -221,9 +221,9 @@ export function scanInstalledPanels(): StaticScanResult {
         const literal = match[2];
         if (literal) keys.add(literal);
         else if (match[3]) {
-          // const PANEL_KEY = 'x' 形式：查同源常量赋值
+          // 常量来源：支持 `const X = 'k'` 与多声明符 `const A=1, X='k'` 等写法
           const name = match[3]!;
-          const decl = source.match(new RegExp(`(?:const|let|var)\\s+${name}\\s*=\\s*['"]([^'"]+)['"]`));
+          const decl = source.match(new RegExp(`\\b${name}\\s*=\\s*['"]([^'"]+)['"]`));
           if (decl?.[1]) keys.add(decl[1]);
         }
       }
