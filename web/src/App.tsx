@@ -99,7 +99,7 @@ function StudioApp() {
   return (
     <div className="mx-auto min-h-dvh max-w-[1440px] px-4 pb-8 lg:px-8">
       <header className="mb-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-b border-[#e3e1dc] py-3">
-        <h1 className="text-lg font-bold">Poros 工作台</h1>
+        <h1 className="text-lg font-bold">ZEUS 工作台</h1>
         <nav aria-label="工作台导航" className="flex flex-wrap items-center gap-x-1">
           <button
             className={navClass}
@@ -313,7 +313,7 @@ function LoginView({ onLogin }: { onLogin: (info: OrgInfo) => void }) {
   return (
     <div className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4">
       <div className="mb-6 text-center">
-        <h1 className="text-2xl font-bold">Poros</h1>
+        <h1 className="text-2xl font-bold">ZEUS</h1>
         <p className="mt-1 text-sm text-[#66625c]">和助手一起推进工作</p>
       </div>
       <div className="space-y-3 rounded-2xl border border-[#e3e1dc] bg-white p-5">

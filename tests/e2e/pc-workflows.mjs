@@ -60,7 +60,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
     await page.getByLabel("邮箱", { exact: true }).fill(account);
     await page.getByLabel("密码", { exact: true }).fill(password);
     await btn(page, "登录").click();
-    await page.getByRole("heading", { name: "Poros 工作台" }).waitFor();
+    await page.getByRole("heading", { name: "ZEUS 工作台" }).waitFor();
   };
   const token = await login("admin");
   const reviewerToken = await login("reviewer");
@@ -758,7 +758,7 @@ export async function runPcWorkflows({ browser, base, api, login, db, restart, m
 
     await restart();
     await employee.reload();
-    await employee.getByRole("heading", { name: "Poros 工作台" }).waitFor();
+    await employee.getByRole("heading", { name: "ZEUS 工作台" }).waitFor();
     await reopenWork(employee, firstPrompt);
     await employee.getByText(files[0][2], { exact: false }).first().waitFor();
     assert.equal((await finish(firstId, employeeToken)).id, firstRun.id);

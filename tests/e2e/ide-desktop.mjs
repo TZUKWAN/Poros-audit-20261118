@@ -73,7 +73,7 @@ try {
   page.setDefaultTimeout(30000);
   page.on("pageerror", (error) => errors.push(error.message));
   await page
-    .getByRole("heading", { name: "Poros 工作台", exact: true })
+    .getByRole("heading", { name: "ZEUS 工作台", exact: true })
     .waitFor({ timeout: 300000 });
   await page.getByRole("main", { name: "工作对话" }).waitFor();
   await page.getByRole("complementary", { name: "工作成果" }).waitFor();

@@ -1,6 +1,6 @@
 # 部署与启动
 
-Windows 的 Poros 桌面应用基于 Electron，登录后进入协同工作台。源码入口为 `npm start` 或根目录 `Start-Poros.cmd`，安装版从桌面或开始菜单的 Poros 打开。启动器使用 `%LOCALAPPDATA%\Poros\ide` 中受保护的持久配置，自动准备实际应用构建、当前 DSH/编译器镜像、PostgreSQL/S3 和迁移。首次创建真实管理员并在本机窗口中自动登录，登录信息只写入该目录的 `owner-login.txt`。API 仅监听环回 8787，本机数据库和 S3 的端口分别为 55502 和 59070。重复打开聚焦同一桌面实例，保留账号、配置和工程。
+Windows 的 ZEUS 桌面应用基于 Electron，登录后进入工作台。源码入口为 `npm start` 或根目录 `Start-Poros.cmd`，使用新安装器的桌面或开始菜单快捷方式名称为 ZEUS。启动器使用 `%LOCALAPPDATA%\Poros\ide` 中受保护的持久配置，自动准备实际应用构建、当前 DSH/编译器镜像、PostgreSQL/S3 和迁移。首次创建真实管理员并在本机窗口中自动登录，登录信息只写入该目录的 `owner-login.txt`。API 仅监听环回 8787，本机数据库和 S3 的端口分别为 55502 和 59070。重复打开聚焦同一桌面实例，保留账号、配置和工程。
 
 安装包通过 `npm run ide:build` 生成，内含锁定的 Electron 45.5.0/Node 24.22.3、预构建 API/UI、Prisma 客户端/迁移引擎和真实运行/编译镜像构建源。安装版不依赖宿主 Node/npm，仍需要可用的 Docker CLI/Linux Engine；已安装 Docker Desktop 时可自动后台启动，不自动更改 WSL 或 Docker 容器模式。首次准备镜像需要网络。当前安装器未作 Windows 代码签名，完整验证范围见 [桌面交付](IDE_DESKTOP_DELIVERY.md)。
 
@@ -27,7 +27,7 @@ Compose 显式读取 `.env`；CI 用环境变量。SeaweedFS 使用 `-s3.config`
 
 ## 真实模型与生产
 
-PC 版本包含增量数据库迁移和运行桥协议。升级时使用本部署自己的数据库配置执行 `npx prisma migrate deploy`，并用 `npm run runtime:build` 重建当前运行镜像。API 代码和 DSH 镜像需一起升级。每次任务使用 `--network none`，提供给 DSH 的模型地址仅在容器自身环回可达，数据通过受限的 Docker stdin/stdout 通道中转到 Poros。模型代理在 API 宿主环回监听。
+PC 版本包含增量数据库迁移和运行桥协议。升级时使用本部署自己的数据库配置执行 `npx prisma migrate deploy`，并用 `npm run runtime:build` 重建当前运行镜像。API 代码和 DSH 镜像需一起升级。每次任务使用 `--network none`，提供给 DSH 的模型地址仅在容器自身环回可达，数据通过受限的 Docker stdin/stdout 通道中转到 ZEUS 服务。模型代理在 API 宿主环回监听。
 
 安装后管理员可为组织配置账号和项目，成员在设置中验证个人模型和连接器。开启个人连接配置时，生产部署需配置独立的 `POROS_SETTINGS_KEY`。真实模型生成失败会保留供应商错误和验证状态。
 

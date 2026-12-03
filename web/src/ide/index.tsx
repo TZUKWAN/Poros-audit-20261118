@@ -56,7 +56,7 @@ export default function IdeView({
   currentDraftKey.current = draftKey;
   useEffect(() => {
     const title = document.title;
-    document.title = "Poros · Agent 开发";
+    document.title = "ZEUS · Agent 开发";
     return () => {
       document.title = title;
     };
@@ -209,7 +209,7 @@ export default function IdeView({
     <div className="ide-shell">
       <header className="ide-header">
         <div className="ide-brand">
-          <strong>Poros</strong>
+          <strong>ZEUS</strong>
           <span>Agent AI IDE</span>
         </div>
         <Select
@@ -296,7 +296,7 @@ export default function IdeView({
                 <div className="ide-user-message">{job.input.prompt}</div>
                 <div className="ide-assistant-message">
                   <div className="ide-row">
-                    <strong>Poros</strong>
+                    <strong>ZEUS</strong>
                     <span className={job.status === "FAILED" ? "ide-error" : "ide-muted"}>
                       {jobLabel(job.status)}
                     </span>
@@ -337,7 +337,7 @@ export default function IdeView({
               </p>
             )}
             {modelReady === false && (
-              <p className="ide-muted">连接一个模型后，Poros 才能根据你的需求开发。</p>
+              <p className="ide-muted">连接一个模型后，ZEUS 才能根据你的需求开发。</p>
             )}
             <Textarea
               ref={promptInput}

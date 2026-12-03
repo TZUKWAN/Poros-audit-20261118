@@ -13,7 +13,7 @@ const workspace = app.isPackaged
   : path.resolve(__dirname, "../..");
 const headless = process.argv.includes("--poros-headless");
 fs.mkdirSync(path.join(data, "desktop-browser"), { recursive: true });
-app.setName("Poros");
+app.setName("ZEUS");
 app.setPath("userData", path.join(data, "desktop-browser"));
 app.setAppUserModelId("com.poros.ide");
 let window,
@@ -170,7 +170,7 @@ else {
         ]),
       );
       window = new BrowserWindow({
-        title: "Poros",
+        title: "ZEUS",
         width: 1366,
         height: 900,
         minWidth: 960,
@@ -219,7 +219,7 @@ else {
       if (!headless)
         await dialog.showMessageBox(window, {
           type: "error",
-          title: "Poros 启动失败",
+          title: "ZEUS 启动失败",
           message: error instanceof Error ? error.message : "启动失败",
           detail: "启动记录：" + path.join(data, "desktop.log"),
           buttons: ["关闭"],

@@ -6,7 +6,7 @@ interface InstallEvent extends Event {
   userChoice: Promise<{ outcome: string }>;
 }
 
-export function InstallApp({ name = "Poros", base = "/" }: { name?: string; base?: string } = {}) {
+export function InstallApp({ name = "ZEUS", base = "/" }: { name?: string; base?: string } = {}) {
   const [install, setInstall] = useState<InstallEvent | null>(null);
   const [open, setOpen] = useState(false);
   const [standalone, setStandalone] = useState(

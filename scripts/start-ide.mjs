@@ -33,6 +33,6 @@ try {
     child.once("close", (code) => resolve(code ?? 1));
   });
 } catch (error) {
-  console.error("Poros desktop startup failed: " + error.message);
+  console.error("ZEUS desktop startup failed: " + error.message);
   process.exitCode = 1;
 }

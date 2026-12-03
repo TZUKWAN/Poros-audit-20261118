@@ -155,13 +155,13 @@ await writeFile(
   JSON.stringify(
     {
       name: "poros-ide",
-      productName: "Poros",
+      productName: "ZEUS",
       version: manifest.version,
       main: "main.cjs",
       private: true,
       license: "UNLICENSED",
-      author: "Poros",
-      description: "Agent AI IDE",
+      author: "ZEUS",
+      description: "ZEUS personal workbench",
     },
     null,
     2,
@@ -183,8 +183,8 @@ await run(powershell, [
 ]);
 const config = {
   appId: "com.poros.ide",
-  productName: "Poros",
-  executableName: "Poros",
+  productName: "ZEUS",
+  executableName: "ZEUS",
   electronVersion: "45.5.0",
   electronDist: path.join(root, "desktop/node_modules/electron/dist"),
   directories: { output: artifacts },
@@ -200,7 +200,7 @@ const config = {
   win: {
     target: [{ target: "nsis", arch: ["x64"] }],
     icon,
-    artifactName: "Poros-IDE-Setup-${version}.exe",
+    artifactName: "ZEUS-Setup-${version}.exe",
   },
   nsis: {
     oneClick: false,
@@ -209,8 +209,8 @@ const config = {
     allowToChangeInstallationDirectory: true,
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
-    shortcutName: "Poros",
-    uninstallDisplayName: "Poros Agent AI IDE",
+    shortcutName: "ZEUS",
+    uninstallDisplayName: "ZEUS",
     deleteAppDataOnUninstall: false,
     runAfterFinish: false,
   },
@@ -270,7 +270,7 @@ for (let attempt = 0; attempt < 3 && !built; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
   }
 }
-const installer = path.join(artifacts, "Poros-IDE-Setup-" + manifest.version + ".exe"),
+const installer = path.join(artifacts, "ZEUS-Setup-" + manifest.version + ".exe"),
   hash = createHash("sha256");
 for await (const chunk of createReadStream(installer)) hash.update(chunk);
 const signature = (

@@ -1,4 +1,4 @@
-const offlineCache = "poros-offline-v1";
+const offlineCache = "poros-offline-v2";
 const offlinePage = "/offline.html";
 self.addEventListener("install", (event) => {
   event.waitUntil(

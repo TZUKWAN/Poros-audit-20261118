@@ -1,6 +1,6 @@
-# Poros 协同工作台
+# ZEUS
 
-在左侧给助手交代任务、引用项目文件并补充要求，在右侧看进度、成果和修订。已保存的工作可以从「最近工作」继续，有权限的项目成员可以在「项目任务」找到同一份工作。
+ZEUS 是基于 DSH 的独立个人工作台项目，沿用原 Poros 应用的代码。项目目标是在一个对话中调用专有能力并查看成果。当前代码使用既有的任务执行、成果和历史工作流程。
 
 工作台从已审批发布且可用的助手中选择。首次部署可从「更多 → Agent 目录」准备助手，完成测试和发布审批后开始工作。默认设置显示个人大模型 API，其他服务按需配置。
 
@@ -20,7 +20,7 @@
 
 ## 开发启动
 
-Windows 日常使用 **Poros 桌面应用**，启动后进入工作台。源码启动可以双击仓库根目录的 `Start-Poros.cmd`，或运行
+Windows 日常使用 **ZEUS 桌面应用**，启动后进入工作台。源码启动可以双击仓库根目录的 `Start-Poros.cmd`，或运行
 
 ```sh
 npm start
@@ -30,7 +30,7 @@ npm start
 
 本机服务仅监听 `127.0.0.1:8787`。账号、工程、API 配置与发行密钥保存在 `%LOCALAPPDATA%\Poros\ide` 及其专属数据库/存储中；首次管理员登录信息位于该目录的 `owner-login.txt`。启动器不覆盖仓库 `.env` 或其他部署。桌面自行启动的 API 随窗口退出；已运行的后台 API 会被复用并保留。
 
-运行 `npm run ide:build` 生成 `Poros-IDE-Setup-1.0.0.exe`，安装后通过桌面或开始菜单打开。安装包包含 Electron、Node、API、Prisma 和界面，不要求用户安装 Node/npm；仍需可用的 Docker CLI/Linux Engine，首次准备镜像需要网络。安装包目前没有 Windows 代码签名。桌面封装的实测范围见 [桌面交付](docs/IDE_DESKTOP_DELIVERY.md)。排查服务时可运行 `npm run start:backend`，它只准备并启动后台服务。
+运行 `npm run ide:build` 生成 `ZEUS-Setup-1.0.0.exe`，安装后通过桌面或开始菜单打开。安装包包含 Electron、Node、API、Prisma 和界面，不要求用户安装 Node/npm；仍需可用的 Docker CLI/Linux Engine，首次准备镜像需要网络。安装包目前没有 Windows 代码签名。桌面封装的实测范围见 [桌面交付](docs/IDE_DESKTOP_DELIVERY.md)。排查服务时可运行 `npm run start:backend`，它只准备并启动后台服务。
 
 下面是自行管理 `.env`、服务和运行镜像的源码部署流程；使用 `npm run start:server` 启动服务进程。
 

@@ -85,7 +85,7 @@ try {
   await page.getByLabel("邮箱", { exact: true }).fill(signIn.Email);
   await page.getByLabel("密码", { exact: true }).fill(signIn.Password);
   await page.getByRole("button", { name: "登录", exact: true }).click();
-  await page.getByRole("heading", { name: "Poros 工作台", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "ZEUS 工作台", exact: true }).waitFor();
   await page.getByRole("main", { name: "工作对话" }).waitFor();
   await page.getByRole("complementary", { name: "工作成果" }).waitFor();
   await page.screenshot({ path: path.join(evidence, "workbench-ready.png"), fullPage: true });
