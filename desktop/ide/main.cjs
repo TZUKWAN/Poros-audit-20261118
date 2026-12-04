@@ -1,4 +1,4 @@
-const { app, BrowserWindow, WebContentsView, ipcMain, Menu, dialog, session } = require("electron");
+const { app, BrowserWindow, WebContentsView, ipcMain, Menu, dialog, session, Tray, nativeImage } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
@@ -17,6 +17,7 @@ app.setName("ZEUS");
 app.setPath("userData", path.join(data, "desktop-browser"));
 app.setAppUserModelId("com.poros.ide");
 let window,
+  tray,
   backend,
   closeDatabase,
   token,
@@ -268,9 +269,66 @@ function newWorkWindow(workId) {
     (error) => log("work window load failed: " + error.message),
   );
 }
+/** 首页窗口（新建或聚焦）：托盘与 second-instance 共用的返回入口（§6.2/T13）。 */
+function openHomeWindow() {
+  const existing = BrowserWindow.getAllWindows();
+  if (existing.length > 0) {
+    const win = existing[0];
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+    return win;
+  }
+  const win = createMainWindow();
+  window = win;
+  const target = new URL(origin + "/#/home");
+  win.once("ready-to-show", () => {
+    if (!headless) win.show();
+  });
+  win.loadURL(target.href).then(
+    () => log(`home window ${win.id} loaded`),
+    (error) => log("home window load failed: " + error.message),
+  );
+  return win;
+}
+/** 关闭全部窗口但本地任务仍在执行时：常驻托盘，保留返回入口（规范 §6.2/T13）。 */
+function ensureTray() {
+  if (tray) return;
+  const iconPath = path.join(workspace, "src/server/public/icons/poros-192.png");
+  const image = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 });
+  tray = new Tray(image.isEmpty() ? iconPath : image);
+  tray.setToolTip("ZEUS 仍在运行：本地任务继续执行中");
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      {
+        label: "打开 ZEUS",
+        click: () => {
+          const win = openHomeWindow();
+          win.show();
+        },
+      },
+      {
+        label: "退出（停止本地任务）",
+        click: () => {
+          // 不置 closing：走 before-quit 的完整清理链（视图/后端/DSH 宿主）
+          app.quit();
+        },
+      },
+    ]),
+  );
+  tray.on("click", () => openHomeWindow());
+  // 供验收读取（主进程运行时属性；不含敏感信息）
+  app.zeusTrayActive = true;
+  log("tray created: 后台运行入口已就绪");
+}
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      // 后台运行期间再次启动：打开首页窗口（托盘返回入口之外的第二个入口）
+      if (origin) openHomeWindow();
+      return;
+    }
     if (window && !headless) {
       if (window.isMinimized()) window.restore();
       window.show();
@@ -453,7 +511,16 @@ else {
         });
       app.quit();
     });
-  app.on("window-all-closed", () => app.quit());
+  app.on("window-all-closed", () => {
+    // 本地任务（后端与 DSH 宿主）仍在执行：常驻托盘而非退出（规范 §6.2/T13）；
+    // 托盘「退出」置 closing 后走 before-quit 清理链。
+    if (backend && !closing) {
+      ensureTray();
+      log("all windows closed: 保留后台运行（托盘）");
+      return;
+    }
+    app.quit();
+  });
   app.on("before-quit", (event) => {
     if (!closing && (backend || setupChild)) {
       event.preventDefault();
@@ -463,6 +530,11 @@ else {
           for (const workId of [...state.workViews.keys()]) destroyWorkView(state, workId);
         }
         chromeByWindow.clear();
+        try {
+          tray?.destroy();
+        } catch {}
+        tray = null;
+        app.zeusTrayActive = false;
         if (setupChild?.pid)
           await new Promise((resolve) => {
             const stop = spawn(

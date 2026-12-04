@@ -1,0 +1,30 @@
+[
+ {
+  "name": "工作视图附着（本地任务运行中）",
+  "ok": true
+ },
+ {
+  "name": "DSH 宿主已启动",
+  "ok": true,
+  "detail": "alive=true"
+ },
+ {
+  "name": "关闭后进程存活且托盘激活",
+  "ok": true,
+  "detail": "{\"trayActive\":true,\"windows\":0}"
+ },
+ {
+  "name": "后端在后台继续响应",
+  "ok": true
+ },
+ {
+  "name": "本地任务（DSH 宿主）后台继续",
+  "ok": true,
+  "detail": "alive=true"
+ },
+ {
+  "name": "执行完成",
+  "ok": false,
+  "detail": "TimeoutError: locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('heading', { name: '选择模式，直接工作' }) to be visible\u001b[22m\n"
+ }
+]
