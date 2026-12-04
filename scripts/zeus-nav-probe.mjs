@@ -36,7 +36,7 @@ const app = await electron.launch({
   timeout: 180000,
 });
 const navLog = [];
-await app.evaluate(({ app: electronApp, WebContents }) => {
+await app.evaluate(({ app: electronApp }) => {
   electronApp.on("web-contents-created", (_event, contents) => {
     const tag = () => (contents.getType() === "webContentsView" ? "VIEW" : "WINDOW-PAGE");
     contents.on("did-navigate", (event, url) =>

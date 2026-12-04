@@ -152,7 +152,6 @@ export const BUILTIN_ADAPTERS: ZeusModeAdapter[] = [
   },
 ];
 
-const ADAPTER_BY_PANEL = new Map(BUILTIN_ADAPTERS.map((a) => [a.panelKey, a]));
 
 interface StaticScanResult {
   /** panelKey → {plugin, version} */
@@ -307,14 +306,13 @@ export async function buildCatalog(
   const [registry, staticScan] = await Promise.all([fetchPanelRegistry(), Promise.resolve(scanInstalledPanels())]);
   const prefByMode = new Map(prefs.map((p) => [p.modeId, p]));
 
-  // 首次安装默认（§2.1）：用户从未调整过固定时，首批六个内置模式作为默认常用项，
- // 稳定顺序 = 内置适配器声明顺序。用户一旦固定/取消任何模式（产生偏好记录），以用户数据为准。
-  const virtualDefaults =
-    prefs.length === 0
-      ? new Map<string, { pinned: boolean; pinOrder: number }>(
-          BUILTIN_ADAPTERS.map((adapter, index) => [adapter.modeId, { pinned: true, pinOrder: index + 1 }]),
-        )
-      : null;
+  // 内置模式的默认固定是**每模式独立**的临时默认（§2.1）：某模式没有用户偏好
+  // 记录时按首批默认固定（稳定顺序 = 内置适配器声明顺序）；用户一旦固定/取消
+  // 该模式（产生该模式的偏好记录），以该模式的记录为准——其余未调整过的模式
+  // 仍保留默认固定，不会被一条偏好清空。
+  const virtualDefaults = new Map<string, { pinned: boolean; pinOrder: number }>(
+    BUILTIN_ADAPTERS.map((adapter, index) => [adapter.modeId, { pinned: true, pinOrder: index + 1 }]),
+  );
 
   const runtimeKeys = new Set(registry.panels.map((p) => p.key));
   const staticKeys = new Set(staticScan.panels.keys());

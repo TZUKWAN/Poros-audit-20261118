@@ -1,0 +1,52 @@
+[
+ {
+  "name": "PPT-A 独立窗口附着",
+  "ok": true,
+  "detail": "[{\"zeusWork\":\"cmx8l1hhb0001gdecih8ljwav\",\"zeusPanel\":\"designcraft\",\"partition\":\"C:\\\\Users\\\\lauze\\\\AppData\\\\Local\\\\Poros\\\\ide-test-3cb5daa4c997\\\\desktop-browser\\\\Partitions\\\\work-cmx8l1hhb0001gdecih8ljwav\"}]"
+ },
+ {
+  "name": "PPT-B 同窗口新标签附着",
+  "ok": true,
+  "detail": "views=2"
+ },
+ {
+  "name": "仿真-C 独立窗口附着（三工作并存）",
+  "ok": true,
+  "detail": "views=3"
+ },
+ {
+  "name": "三工作 zeusWork 互不相同",
+  "ok": true,
+  "detail": "cmx8l1lsj0005gdecnspwnciu | cmx8l1hhb0001gdecih8ljwav | cmx8l1jf80003gdecykq1cq5r"
+ },
+ {
+  "name": "三工作 session partition 互不相通",
+  "ok": true,
+  "detail": "C:\\Users\\lauze\\AppData\\Local\\Poros\\ide-test-3cb5daa4c997\\desktop-browser\\Partitions\\work-cmx8l1lsj0005gdecnspwnciu | C:\\Users\\lauze\\AppData\\Local\\Poros\\ide-test-3cb5daa4c997\\desktop-browser\\Partitions\\work-cmx8l1hhb0001gdecih8ljwav | C:\\Users\\lauze\\AppData\\Local\\Poros\\ide-test-3cb5daa4c997\\desktop-browser\\Partitions\\work-cmx8l1jf80003gdecykq1cq5r"
+ },
+ {
+  "name": "两份 PPT 同面板键、各属不同工作",
+  "ok": true,
+  "detail": "[{\"zeusWork\":\"cmx8l1hhb0001gdecih8ljwav\",\"zeusPanel\":\"designcraft\",\"partition\":\"C:\\\\Users\\\\lauze\\\\AppData\\\\Local\\\\Poros\\\\ide-test-3cb5daa4c997\\\\desktop-browser\\\\Partitions\\\\work-cmx8l1hhb0001gdecih8ljwav\"},{\"zeusWork\":\"cmx8l1jf80003gdecykq1cq5r\",\"zeusPanel\":\"designcraft\",\"partition\":\"C:\\\\Users\\\\lauze\\\\AppData\\\\Local\\\\Poros\\\\ide-test-3cb5daa4c997\\\\desktop-browser\\\\Partitions\\\\work-cmx8l1jf80003gdecykq1cq5r\"}]"
+ },
+ {
+  "name": "仿真工作面板键与 PPT 不同",
+  "ok": true,
+  "detail": "panel=conversation"
+ },
+ {
+  "name": "关闭一个工作，其余两个存活",
+  "ok": true,
+  "detail": "[\"cmx8l1lsj0005gdecnspwnciu\",\"cmx8l1jf80003gdecykq1cq5r\"]"
+ },
+ {
+  "name": "剩余工作分区仍互不相通",
+  "ok": true,
+  "detail": "C:\\Users\\lauze\\AppData\\Local\\Poros\\ide-test-3cb5daa4c997\\desktop-browser\\Partitions\\work-cmx8l1lsj0005gdecnspwnciu | C:\\Users\\lauze\\AppData\\Local\\Poros\\ide-test-3cb5daa4c997\\desktop-browser\\Partitions\\work-cmx8l1jf80003gdecykq1cq5r"
+ },
+ {
+  "name": "桌面壳页面错误",
+  "ok": true,
+  "detail": "0 条"
+ }
+]

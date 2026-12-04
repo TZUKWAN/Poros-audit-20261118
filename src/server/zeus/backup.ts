@@ -7,7 +7,7 @@
  * 保留为迁移说明中的手工流程，UI 仅提供验证能力。
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { getDb } from "../db.js";
 

@@ -6,7 +6,7 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { createServer } from "node:net";
 import { mkdir, writeFile } from "node:fs/promises";
-import { spawn, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron } from "playwright-core";

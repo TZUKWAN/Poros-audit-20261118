@@ -7,22 +7,22 @@
  {
   "name": "目录包含首批六模式",
   "ok": true,
-  "detail": "modes=competition,research,simulation,modeling,feed,ext-schedules,ext-conversation,ext-plugins,ppt,ext-zeus-seventh-mode"
+  "detail": "modes=competition,research,simulation,modeling,feed,ppt,ext-zeus-seventh-mode"
  },
  {
   "name": "静态扫描给出可用性",
   "ok": true,
-  "detail": "registrySource=runtime"
+  "detail": "registrySource=static"
  },
  {
   "name": "Magpie 真实测试",
   "ok": true,
-  "detail": "连通=网关可达 目录=发现 11 个模型(11) 生成=流式生成已确认（首块 706ms）"
+  "detail": "连通=网关可达 目录=发现 11 个模型(11) 生成=流式生成已确认（首块 1010ms）"
  },
  {
   "name": "首页渲染模式卡片",
   "ok": true,
-  "detail": "全部目录 cards=10"
+  "detail": "全部目录 cards=7"
  },
  {
   "name": "搜索命中目录",
@@ -42,7 +42,7 @@
  {
   "name": "面板地址指向 DSH 宿主",
   "ok": true,
-  "detail": "http://127.0.0.1:59688/"
+  "detail": "http://127.0.0.1:60196/"
  },
  {
   "name": "bridge 面板注册表",
@@ -56,7 +56,7 @@
  {
   "name": "工作改名且 ID 不变",
   "ok": true,
-  "detail": "id=cmx7wts290003gd08n7j8ad9m"
+  "detail": "id=cmx8m6ea00001gda4210l91ui"
  },
  {
   "name": "固定到常用",

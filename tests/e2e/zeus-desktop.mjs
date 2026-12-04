@@ -3,7 +3,6 @@
  * D06 默认独立窗口 / T08 新建 / T10 并行分区隔离 / T11 拆窗 / T12 关闭视图。
  * 用法：node tests/e2e/zeus-desktop.mjs
  */
-import assert from "node:assert/strict";
 import { randomBytes, randomInt } from "node:crypto";
 import { createServer } from "node:net";
 import { mkdir, writeFile } from "node:fs/promises";
