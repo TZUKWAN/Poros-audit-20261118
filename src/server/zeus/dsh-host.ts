@@ -10,6 +10,8 @@ import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ensureZeusPlugins } from "./plugins.js";
+import { readPatch, writePatch, type PatchEntry } from "./patch-io.js";
+import { DEFAULT_MAGPIE_BASEURL } from "./magpie.js";
 
 export type DshHostState = "stopped" | "starting" | "running" | "failed";
 
@@ -140,6 +142,63 @@ function dshWebUrlLine(text: string): string | null {
   return match ? match[1]! : null;
 }
 
+/**
+ * 宿主启动前的 ZEUS 基础 patch 保证（幂等；只补缺失条目，不覆盖用户已有设置）：
+ * 1) ui-settings-account：onboarding 标记为完成（completion: skipped）——
+ *    彻底不再弹「开始使用 / 登录 DeepSeek / 添加 API Key」引导；
+ * 2) ui-settings-general：欢迎通知版本对齐——不再弹 Preview Notice；
+ * 3) 首次启动且从未配置过模型时：写入 Magpie 默认模型层（网关无鉴权，key 走环境变量）。
+ * patch 无法解析（如含 !!js）时跳过，不阻塞宿主启动；设置页会如实报告。
+ */
+export function ensureZeusHostPatch(): void {
+  const doc = readPatch();
+  if (doc.parseError) return;
+  const next = [...doc.entries];
+  let changed = false;
+  const upsert = (entry: PatchEntry) => {
+    if (next.some((existing) => existing.id === entry.id)) return;
+    next.push(entry);
+    changed = true;
+  };
+  upsert({
+    id: "ui-settings-account",
+    name: "@deepseek-ai/dsh-client-ui-settings-account",
+    config: { version: 1, step: "done", completion: "skipped", usage: "compact", developerTools: false },
+  });
+  upsert({
+    id: "ui-settings-general",
+    name: "@deepseek-ai/dsh-client-ui-settings-general",
+    config: { welcomeNoticeVersion: "2026-09-28.1" },
+  });
+  if (!next.some((entry) => entry.id === "llm-pi-ai")) {
+    upsert({
+      id: "llm-pi-ai",
+      name: "@deepseek-ai/dsh-llm-pi-ai",
+      config: {
+        providers: {
+          magpie: {
+            displayName: "Magpie 网关",
+            apiKeyEnv: "ZEUS_MAGPIE_API_KEY",
+            api: "openai-completions",
+            baseURL: DEFAULT_MAGPIE_BASEURL.replace(/\/+$/, "") + "/v1",
+            models: [
+              { id: "auto/glm-5.3-flash", name: "GLM-5.3-Flash" },
+              { id: "auto", name: "auto" },
+            ],
+            compat: { supportsDeveloperRole: false, supportsStore: false, maxTokensField: "max_tokens" },
+          },
+        },
+      },
+    });
+    upsert({
+      id: "agent-default-model",
+      name: "@deepseek-ai/dsh-agent-default-model",
+      config: { provider: "magpie", model: "auto/glm-5.3-flash" },
+    });
+  }
+  if (changed) writePatch(() => next);
+}
+
 class DshHostManager {
   private child: ChildProcess | null = null;
   private state: DshHostState = "stopped";
@@ -190,6 +249,8 @@ class DshHostManager {
     mkdirSync(home, { recursive: true });
     // 内置插件装配：干净机器上把随包插件 junction 进档案并登记 bundles
     ensureZeusPlugins();
+    // 基础 patch 保证：onboarding 完成标记（不弹登录/欢迎引导）+ 默认模型层
+    ensureZeusHostPatch();
     this.cleanupChild();
     this.state = "starting";
     this.url = null;
@@ -205,6 +266,9 @@ class DshHostManager {
         DSH_HOME: home,
         // 真实 node 运行（Electron 运行时指纹被 DSH 原生加载器拒绝）
         ELECTRON_RUN_AS_NODE: "1",
+        // Magpie 网关本身无鉴权：apiKeyEnv 必须有值，否则 DSH 视为未配置凭据，
+        // 每个工作视图都会弹「登录 DeepSeek / 添加 API Key」引导
+        ZEUS_MAGPIE_API_KEY: process.env.ZEUS_MAGPIE_API_KEY || "local-gateway-no-auth",
         ...this.extraEnv,
       },
       stdio: ["ignore", "pipe", "pipe"],

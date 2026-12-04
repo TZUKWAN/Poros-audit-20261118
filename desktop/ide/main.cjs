@@ -108,7 +108,13 @@ function createWorkView(state, spec) {
   state.workViews.set(spec.workId, entry);
   view.webContents.on("render-process-gone", (_event, details) => {
     log(`work view crashed (${spec.workId}): ${details.reason}`);
-    destroyWorkView(state, spec.workId);
+    // 视图可能已被拆窗迁移到其他窗口：按视图反查当前持有者再销毁
+    for (const candidate of chromeByWindow.values()) {
+      if (candidate.workViews.has(spec.workId)) {
+        destroyWorkView(candidate, spec.workId);
+        break;
+      }
+    }
   });
   return entry;
 }
@@ -253,12 +259,27 @@ function createMainWindow() {
   win.on("closed", () => chromeByWindow.delete(win.id));
   return win;
 }
-function newWorkWindow(workId) {
+function newWorkWindow(workId, opts = {}) {
   if (!origin) {
     log("newWorkWindow: origin 尚未就绪，放弃");
     return;
   }
   const win = createMainWindow();
+  // 拆窗迁移：把既有 WebContentsView 原样挂到新窗口（不销毁重建，
+  // 未保存草稿、选区、滚动等内存态全部保留）；chrome 高度由页面就绪后回填。
+  if (opts.view) {
+    const state = chromeState(win);
+    state.workViews.set(workId, { view: opts.view, spec: opts.spec ?? {} });
+    state.activeWorkId = workId;
+    win.contentView.addChildView(opts.view);
+    win.webContents.once("did-finish-load", () => {
+      const live = chromeByWindow.get(win.id);
+      if (live) {
+        layoutActive(live);
+        notifyTabs(live);
+      }
+    });
+  }
   const target = new URL(origin + "/#/work/" + encodeURIComponent(workId));
   win.once("ready-to-show", () => win.show());
   win.webContents.on("render-process-gone", (_event, details) => {
@@ -444,6 +465,9 @@ else {
               state.activeWorkId = workId;
               layoutActive(state);
               notifyTabs(state);
+              // 同窗口切标签：通知 chrome 页把工作路由更新到激活工作，
+              // 顶栏名称/模式操作与下方视图始终指向同一项工作
+              state.win.webContents.send("zeus:focus-work", { workId });
             } else {
               if (state.win.isMinimized()) state.win.restore();
               state.win.show();
@@ -459,8 +483,17 @@ else {
         if (!senderTrusted(event) || typeof workId !== "string") return false;
         const state = senderState(event);
         if (!state || !state.workViews.has(workId)) return false;
-        destroyWorkView(state, workId);
-        newWorkWindow(workId);
+        // 拆分为独立窗口：迁移既有视图（保草稿/选区/滚动），不销毁重建
+        const entry = state.workViews.get(workId);
+        state.workViews.delete(workId);
+        if (state.activeWorkId === workId) {
+          state.activeWorkId = null;
+          const first = state.workViews.keys().next();
+          if (!first.done) state.activeWorkId = first.value;
+        }
+        layoutActive(state);
+        notifyTabs(state);
+        newWorkWindow(workId, { view: entry.view, spec: entry.spec });
         return true;
       });
       ipcMain.handle("zeus:list-tabs", (event) => {

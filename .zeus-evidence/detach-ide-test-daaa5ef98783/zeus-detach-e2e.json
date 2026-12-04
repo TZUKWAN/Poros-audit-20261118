@@ -1,0 +1,17 @@
+[
+ {
+  "name": "同窗口两工作并存",
+  "ok": true,
+  "detail": "[\"cmx8mnjof0001gdzwa9urg07w\",\"cmx8mnn5k0003gdzw7ofszv3q\"]"
+ },
+ {
+  "name": "同窗口切标签：顶栏路由跟随激活工作",
+  "ok": false,
+  "detail": "hash=#/work/cmx8mnjof0001gdzwa9urg07w"
+ },
+ {
+  "name": "执行完成",
+  "ok": false,
+  "detail": "Error: electronApplication.evaluate: TypeError: Invalid URL\n    at new URL (node:internal/url:895:25)\n    at eval (eval at evaluate (:370:30), <anonymous>:4:13)\n    at Array.map (<anonymous>)\n    at eval (eval at evaluate (:370:30), <anonymous>:2:35)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)\n    at Object.close (node:internal/electron/js"
+ }
+]
