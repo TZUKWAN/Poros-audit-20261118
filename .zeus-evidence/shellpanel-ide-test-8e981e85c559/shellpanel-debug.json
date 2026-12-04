@@ -1,0 +1,44 @@
+[
+ {
+  "name": "工作视图页面捕获",
+  "ok": true,
+  "detail": "http://127.0.0.1:44132/"
+ },
+ {
+  "name": "面板状态 t=70s",
+  "state": {
+   "hash": "",
+   "href": "http://127.0.0.1:44132/",
+   "chatEmpty": false,
+   "urania": false,
+   "sidebarHidden": false,
+   "hasModuleLoader": false,
+   "snippet": " ZEUS已打开 1设置选择模式，直接工作搜索全部模式常用模式全部模式（7）分类：全部创作仿真建模更多分类运行时注册表尚未上报，当前显示已安装插件的静态清单。PPTURANIA开始"
+  }
+ },
+ {
+  "name": "hash 携带 zeusPanel",
+  "ok": false,
+  "detail": "hash="
+ },
+ {
+  "name": "面板切中专业界面（非聊天空态）",
+  "ok": false,
+  "detail": "urania=false chatEmpty=false"
+ },
+ {
+  "name": "嵌入态侧栏隐藏生效",
+  "ok": false,
+  "detail": "hidden=false"
+ },
+ {
+  "name": "ModuleLoader 注入",
+  "ok": false,
+  "detail": "=false"
+ },
+ {
+  "name": "视图 console 错误",
+  "ok": true,
+  "detail": "0 条"
+ }
+]

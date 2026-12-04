@@ -313,6 +313,12 @@ function ZeusApp({
     if (section.kind !== "home") return;
     void ensureDsh();
   }, [section.kind, ensureDsh]);
+  // 兜底：任何路径进入工作页（恢复上次工作/已打开/直达链接）而宿主尚未就绪时
+  // 自动拉起——这些路径不经 startWork，没有它宿主永远不会启动，页面卡在等待
+  useEffect(() => {
+    if (section.kind !== "work" || dshUrl) return;
+    void ensureDsh();
+  }, [section.kind, dshUrl, ensureDsh]);
 
   // 进入设置前的位置：关闭设置时返回（而非固定回首页）
   const settingsReturnRef = useRef<ZeusSection>({ kind: "home" });

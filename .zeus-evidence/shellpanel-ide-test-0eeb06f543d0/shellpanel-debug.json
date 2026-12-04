@@ -1,0 +1,26 @@
+[
+ {
+  "name": "工作视图附着",
+  "ok": true
+ },
+ {
+  "name": "视图 URL 携带 zeusPanel hash",
+  "ok": false,
+  "detail": "url=http://127.0.0.1:62312/#zeusPanel=conversation&zeusWork=cmx8vt4l40001gdxojwrkh51i hash=#zeusPanel=conversation&zeusWork=cmx8vt4l40001gdxojwrkh51i"
+ },
+ {
+  "name": "面板切中专业界面（非聊天空态）",
+  "ok": false,
+  "detail": "urania=false chatEmpty=true snippet=(() => {\n  con t preference = \" y tem\"\n  con t  y temDark = preference === ' y t"
+ },
+ {
+  "name": "嵌入态侧栏隐藏生效",
+  "ok": true,
+  "detail": "=true"
+ },
+ {
+  "name": "ModuleLoader 注入",
+  "ok": true,
+  "detail": "=true"
+ }
+]

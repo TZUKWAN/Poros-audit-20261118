@@ -1,0 +1,30 @@
+[
+ {
+  "name": "目录 panelKey 数据",
+  "detail": "competition→ares-workbench | research→metis-academic | simulation→dayan | modeling→hongdu-menxue | feed→mercury | ppt→designcraft"
+ },
+ {
+  "name": "工作视图附着",
+  "ok": true
+ },
+ {
+  "name": "视图 URL 携带 zeusPanel hash",
+  "ok": true,
+  "detail": "url=http://127.0.0.1:59214/#zeusPanel=designcraft&zeusWork=cmx8vz57i0001gd044ie51pw6 hash=#zeusPanel=designcraft&zeusWork=cmx8vz57i0001gd044ie51pw6"
+ },
+ {
+  "name": "面板切中专业界面（非聊天空态）",
+  "ok": true,
+  "detail": "urania=true chatEmpty=false snippet=(() => {\n  con t preference = \" y tem\"\n  con t  y temDark = preference === ' y t"
+ },
+ {
+  "name": "嵌入态侧栏隐藏生效",
+  "ok": true,
+  "detail": "=true"
+ },
+ {
+  "name": "ModuleLoader 注入",
+  "ok": true,
+  "detail": "=true"
+ }
+]
