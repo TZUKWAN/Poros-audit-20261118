@@ -308,6 +308,12 @@ function ZeusApp({
     [],
   );
 
+  // 首页挂载即预热 DSH 宿主：开工作免等冷启动（ensureRunning 幂等，已运行直接返回）
+  useEffect(() => {
+    if (section.kind !== "home") return;
+    void ensureDsh();
+  }, [section.kind, ensureDsh]);
+
   // 进入设置前的位置：关闭设置时返回（而非固定回首页）
   const settingsReturnRef = useRef<ZeusSection>({ kind: "home" });
   useEffect(() => {

@@ -306,7 +306,7 @@ export function WorkShell({
         {!dshUrl ? (
           <div className="grid h-full place-items-center p-8 text-center">
             <div>
-              <p className="text-sm text-[#5c5a55]">正在启动模式运行环境（DSH 原生宿主）…</p>
+              <p className="text-sm text-[#5c5a55]">正在启动模式运行环境（DSH 原生宿主）…首次约 15 秒，此后常驻秒开</p>
               <button
                 className="mt-3 min-h-9 rounded-lg border border-[#e0ded8] bg-white px-4 text-sm hover:bg-[#f4f3ef]"
                 onClick={onHome}
