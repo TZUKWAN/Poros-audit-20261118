@@ -220,9 +220,10 @@ export function scanInstalledPanels(): StaticScanResult {
     if (!existsSync(clientPath)) continue;
     try {
       const source = readFileSync(clientPath, "utf8");
-      // 只认 main 槽注册调用（register({ name: 'main', key: X })），避免把
-      // children 子槽 key（如 'designcraft.session'）或 React key 误判为面板。
-      const regex = /register\(\s*\{\s*name:\s*['"]main['"]\s*,\s*key:\s*(['"]([A-Za-z0-9._-]+)['"]|([A-Za-z_$][\w$]*))/g;
+      // 面板注册两种形态都要认（实测）：main 槽 register({name:'main',key:X})
+      // 与 sidebar.panellist 槽 register({name:'sidebar.panellist',id:X})——后者是
+      // designcraft/hongdu 等侧栏型插件的唯一声明处；children 子槽仍不认。
+      const regex = /register\(\s*\{\s*name:\s*['"](?:main|sidebar\.panellist)['"]\s*,\s*(?:key|id):\s*(['"]([A-Za-z0-9._-]+)['"]|([A-Za-z_$][\w$]*))/g;
       let match: RegExpExecArray | null;
       const keys = new Set<string>();
       while ((match = regex.exec(source))) {

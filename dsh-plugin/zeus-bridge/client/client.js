@@ -5,7 +5,9 @@ window.__ModuleLoader__.load({
   id: 'zeus-bridge',
   factory(_require) {
     const REPORT_DEBOUNCE_MS = 400;
-    const OPEN_TIMEOUT_MS = 20000;
+    // 面板等待上限：宿主冷启动后首次页面加载要装载全部 bundle，实测可超 20s；
+    // 嵌入态宁多等也不停在默认会话页
+    const OPEN_TIMEOUT_MS = 120000;
 
     function labelOf(value) {
       if (typeof value === 'string') return value;
@@ -123,8 +125,14 @@ window.__ModuleLoader__.load({
       let opened = false;
       const attempt = () => {
         try {
+          // 面板键两种注册形态都要认（实测）：main 槽的 options.key（ares/mercury/dayan）
+          // 与 sidebar.panellist 槽的 options.id（designcraft/hongdu/…）——只查 main 会让
+          // 侧栏型插件永远停在默认会话页
           const keys = new Set(
-            ctx.slots.entriesOfSlot('main').map(entry => entry?.options?.key).filter(Boolean),
+            [
+              ...ctx.slots.entriesOfSlot('main').map(entry => entry?.options?.key),
+              ...ctx.slots.entriesOfSlot('sidebar.panellist').map(entry => entry?.options?.id),
+            ].filter(Boolean),
           );
           if (!keys.has(requested)) return false;
           ctx.layout.selectPanel(requested);
