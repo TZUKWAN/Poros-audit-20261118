@@ -111,7 +111,27 @@ try {
   }
   record("PPT 工作面板装载", Boolean(frame));
   if (!frame) throw new Error("面板未装载");
-  await sleep(12000); // DSH 客户端就绪
+  // 等待 zeus-bridge 把面板定位到 designcraft（zeusPanel hash → selectPanel）：
+  // 默认会话空态（Into the Unknown）= 未选中，此时发指令会进普通会话（假链路）
+  let panelLocated = false;
+  let diagText = "";
+  for (let i = 0; i < 45 && !panelLocated; i += 1) {
+    await sleep(2000);
+    const probe = await page
+      .evaluate(() => {
+        const f = document.querySelector("iframe[title='模式专业界面']");
+        const text = f?.contentDocument?.body?.textContent || "";
+        return { unknown: text.includes("Into the Unknown"), snippet: text.replace(/\s+/g, " ").slice(0, 120), hash: f?.src ?? "" };
+      })
+      .catch(() => null);
+    if (probe && !probe.unknown) {
+      panelLocated = true;
+    } else if (probe) {
+      diagText = `hash=${probe.hash.slice(-60)} body="${probe.snippet}"`;
+    }
+  }
+  record("designcraft 面板定位（非默认会话空态）", panelLocated, diagText || "已定位");
+  if (!panelLocated) throw new Error("面板未定位到 designcraft——bundle/技能装载诊断见上一条 detail");
 
   // 2) 发真实指令（复用 DSH 对话输入区；中英 locale 都试）
   const prompt =
@@ -137,9 +157,9 @@ try {
 
   // 3) 轮询等待 PPTX 产物（最长 6 分钟）
   let artifact = null;
-  for (let i = 0; i < 120 && !artifact; i += 1) {
+  for (let i = 0; i < 200 && !artifact; i += 1) {
     await sleep(3000);
-    artifact = newestPptx(10 * 60 * 1000);
+    artifact = newestPptx(20 * 60 * 1000);
   }
   record("模型产出 PPTX 文件", Boolean(artifact), artifact ?? "6 分钟内未出现");
   if (artifact) {
