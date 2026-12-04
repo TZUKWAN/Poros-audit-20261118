@@ -1,0 +1,32 @@
+[
+ {
+  "name": "同窗口两工作并存",
+  "ok": true,
+  "detail": "[\"cmx8njbls0001gd540epfxfa3\",\"cmx8njfa40003gd54qmfhb3xx\"]"
+ },
+ {
+  "name": "同窗口切标签：顶栏路由跟随激活工作",
+  "ok": true,
+  "detail": "期望=pfxfa3 hash=#/work/cmx8njbls0001gd540epfxfa3"
+ },
+ {
+  "name": "拆分为独立窗口",
+  "ok": true,
+  "detail": "2→3"
+ },
+ {
+  "name": "视图原样迁移（URL 保持、未重建）",
+  "ok": true,
+  "detail": "迁移窗口 views=[{\"w\":\"fhb3xx\",\"url\":\"Panel=dayan&zeusWork=cmx8njfa40003gd54qmfhb3xx\"}]"
+ },
+ {
+  "name": "原窗口不再持有该视图",
+  "ok": true,
+  "detail": "[[\"pfxfa3\"],[]]"
+ },
+ {
+  "name": "迁移后分区仍按工作隔离",
+  "ok": true,
+  "detail": "C:\\Users\\lauze\\AppData\\Local\\Poros\\ide-test-fe921ed20af3\\desktop-browser\\Partitions\\work-cmx8njfa40003gd54qmfhb3xx | C:\\Users\\lauze\\AppData\\Local\\Poros\\ide-test-fe921ed20af3\\desktop-browser\\Partitions\\work-cmx8njbls0001gd540epfxfa3"
+ }
+]

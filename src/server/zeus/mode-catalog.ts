@@ -153,9 +153,17 @@ export const BUILTIN_ADAPTERS: ZeusModeAdapter[] = [
 ];
 
 
+/** 外部模式的自声明（§4 模式声明协议）：由插件 package.json 的 zeus.mode 提供。 */
+export interface ModeDeclaration {
+  launchKind?: LaunchKind;
+  multiInstance?: boolean;
+  availability?: CatalogMode["availability"];
+  dependencyNote?: string;
+}
+
 interface StaticScanResult {
-  /** panelKey → {plugin, version} */
-  panels: Map<string, { plugin: string; version: string | null }>;
+  /** panelKey → {plugin, version, declaration} */
+  panels: Map<string, { plugin: string; version: string | null; declaration: ModeDeclaration | null }>;
 }
 
 /**
@@ -193,6 +201,7 @@ export function scanInstalledPanels(): StaticScanResult {
       version?: string;
       exports?: Record<string, string | { default?: string }>;
       dsh?: { client?: { platform?: string } };
+      zeus?: { mode?: ModeDeclaration };
     };
     try {
       manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
@@ -227,7 +236,8 @@ export function scanInstalledPanels(): StaticScanResult {
         }
       }
       for (const key of keys) {
-        if (!result.panels.has(key)) result.panels.set(key, { plugin: pluginName, version });
+        if (!result.panels.has(key))
+          result.panels.set(key, { plugin: pluginName, version, declaration: manifest.zeus?.mode ?? null });
       }
     } catch {
       continue;
@@ -381,6 +391,8 @@ export async function buildCatalog(
     if (key === "zeus" || key === "zeus-bridge" || builtinPanelKeys.has(key)) continue;
     const modeId = `ext-${key}`;
     const staticInfo = staticScan.panels.get(key);
+    // 模式行为由插件自声明决定（§4 声明协议），缺省才用保守默认
+    const decl = staticInfo?.declaration ?? null;
     const pref = prefOf(modeId);
     modes.push({
       modeId,
@@ -394,10 +406,16 @@ export async function buildCatalog(
       panelKey: key,
       sourcePluginId: staticInfo?.plugin ?? null,
       sourceVersion: staticInfo?.version ?? null,
-      launchKind: "workspace",
-      capabilities: { create: true, continueWork: true, copy: false, export: false, multiInstance: true },
-      dependencyNote: null,
-      availability: "ready",
+      launchKind: decl?.launchKind ?? "workspace",
+      capabilities: {
+        create: true,
+        continueWork: true,
+        copy: false,
+        export: false,
+        multiInstance: decl?.multiInstance ?? true,
+      },
+      dependencyNote: decl?.dependencyNote ?? null,
+      availability: decl?.availability ?? "ready",
       external: true,
       pinned: pref?.pinned ?? false,
       pinOrder: pref?.pinOrder ?? null,

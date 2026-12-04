@@ -19,5 +19,12 @@
       "inject": [],
       "external": []
     }
+  },
+  "zeus": {
+    "mode": {
+      "launchKind": "workspace",
+      "multiInstance": true,
+      "availability": "ready"
+    }
   }
 }
