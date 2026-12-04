@@ -85,6 +85,7 @@ export function SettingsView({
               onTab={setExtTab}
               modes={modes}
               onPinnedModesReset={onPinnedModesReset}
+              focusModeId={focusModeId}
             />
           )}
           {category === "files" && <FilesSection />}
@@ -370,11 +371,13 @@ function ExtensionsSection({
   onTab,
   modes,
   onPinnedModesReset,
+  focusModeId,
 }: {
   tab: "modes" | "plugins" | "skills" | "mcp";
   onTab: (tab: "modes" | "plugins" | "skills" | "mcp") => void;
   modes: CatalogMode[];
   onPinnedModesReset: () => void;
+  focusModeId?: string | null;
 }) {
   const [dsh, setDsh] = useState<{
     state: string;
