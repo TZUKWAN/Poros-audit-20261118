@@ -47,6 +47,10 @@ export const zeusApi = {
       body: JSON.stringify({ pinned }),
     });
   },
+  /** 恢复默认常用：清除全部固定/排序偏好，目录回到内置默认六项。 */
+  async resetPinnedModes(): Promise<void> {
+    await request("/api/zeus/modes/preferences", { method: "DELETE" });
+  },
   async reorder(order: string[]): Promise<void> {
     await request("/api/zeus/modes/reorder", {
       method: "POST",
@@ -87,6 +91,12 @@ export const zeusApi = {
   },
   async touchWork(id: string): Promise<void> {
     await request(`/api/zeus/works/${encodeURIComponent(id)}/opened`, { method: "POST" });
+  },
+  /** 创建副本：同模式独立新工作（草稿/视图状态随行）。 */
+  async duplicateWork(id: string): Promise<{ work: ZeusWork }> {
+    return request<{ work: ZeusWork }>(`/api/zeus/works/${encodeURIComponent(id)}/duplicate`, {
+      method: "POST",
+    });
   },
   async dsh(): Promise<{
     host: DshHostStatus;

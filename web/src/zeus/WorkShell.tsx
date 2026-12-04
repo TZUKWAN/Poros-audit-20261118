@@ -27,6 +27,8 @@ interface WorkShellProps {
   onOpenWorks: () => void;
   onSettings: () => void;
   onModeSettings: (modeId: string) => void;
+  /** 创建副本：真实建立同模式独立新工作并由宿主打开（该模式声明 copy 能力时可用） */
+  onDuplicate?: () => void;
   onWorkChanged: () => void;
   /** 窗口内切换到另一工作（桌面端标签） */
   onFocusWork: (workId: string) => void;
@@ -45,6 +47,7 @@ export function WorkShell({
   onOpenWorks,
   onSettings,
   onModeSettings,
+  onDuplicate,
   onWorkChanged,
   onFocusWork,
   renderEmbed,
@@ -232,7 +235,10 @@ export function WorkShell({
                     className="min-h-8 w-full rounded-lg px-3 text-left text-sm hover:bg-[#f4f3ef] disabled:text-[#b3b1a8] disabled:hover:bg-transparent"
                     disabled={!mode?.capabilities.copy}
                     title={mode?.capabilities.copy ? undefined : "该模式暂不支持创建副本"}
-                    onClick={() => setMoreOpen(false)}
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onDuplicate?.();
+                    }}
                   >
                     创建副本
                   </button>

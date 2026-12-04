@@ -115,6 +115,16 @@ export async function registerZeusRoutes(app: FastifyInstance) {
     return { ok: true, pinned: body.pinned, pinOrder };
   });
 
+  // 恢复默认常用（§7.6）：清除该用户全部固定/排序偏好，目录回到内置默认六项
+  app.delete("/api/zeus/modes/preferences", async (req, reply) => {
+    const p = requirePrincipal(req, reply);
+    if (!p) return;
+    const removed = await db.modePreference.deleteMany({
+      where: { organizationId: p.organizationId, userId: p.userId },
+    });
+    return { ok: true, removed: removed.count };
+  });
+
   app.post("/api/zeus/modes/reorder", async (req, reply) => {
     const p = requirePrincipal(req, reply);
     if (!p) return;
@@ -196,6 +206,30 @@ export async function registerZeusRoutes(app: FastifyInstance) {
         title,
         conversationId: body.conversationId ?? null,
         artifactRef: (body.artifactRef ?? undefined) as Prisma.InputJsonValue | undefined,
+        createdBy: p.userId,
+      },
+    });
+    return { ok: true, work };
+  });
+
+  // 创建副本：同一模式复制一份独立工作（草稿与视图状态随行；会话绑定不复制的
+  // 原因：会话与工作一一对应，副本会建立自己的新会话）
+  app.post("/api/zeus/works/:id/duplicate", async (req, reply) => {
+    const p = requirePrincipal(req, reply);
+    if (!p) return;
+    const id = z.string().min(1).max(64).parse((req.params as { id: string }).id);
+    const source = await db.work.findFirst({
+      where: { id, organizationId: p.organizationId, createdBy: p.userId },
+    });
+    if (!source) throw new ApiError(404, "未找到该工作");
+    const work = await db.work.create({
+      data: {
+        organizationId: p.organizationId,
+        modeId: source.modeId,
+        title: `${source.title}（副本）`.slice(0, 120),
+        artifactRef: (source.artifactRef ?? undefined) as Prisma.InputJsonValue | undefined,
+        draft: source.draft,
+        viewState: source.viewState as Prisma.InputJsonValue,
         createdBy: p.userId,
       },
     });
@@ -404,6 +438,13 @@ export async function registerZeusRoutes(app: FastifyInstance) {
       env: z.record(z.string(), z.string().max(2000)).optional(),
       url: z.string().max(500).optional(),
       failOnStartupError: z.boolean().default(false),
+      // 可选的工具试调（仅测试时使用；给定了才真实执行 tools/call）
+      testCall: z
+        .object({
+          name: z.string().min(1).max(120),
+          args: z.record(z.string(), z.unknown()),
+        })
+        .optional(),
     })
     .refine(
       (value) => (value.transport === "stdio" ? Boolean(value.command) : Boolean(value.url)),
@@ -441,6 +482,9 @@ export async function registerZeusRoutes(app: FastifyInstance) {
   app.post("/api/zeus/mcp/test", async (req, reply) => {
     const p = requirePrincipal(req, reply);
     if (!p) return;
+    // 与 MCP 管理操作同权限：该接口会按请求内容启动服务端进程
+    if (!["ADMIN", "BUILDER"].includes(p.role))
+      throw new ApiError(403, "测试 MCP 连接需要 ADMIN/BUILDER 角色");
     const spec = mcpSpecSchema.parse(req.body) as unknown as McpServerSpec;
     const result = await testMcpServer(spec);
     return { ok: true, result };

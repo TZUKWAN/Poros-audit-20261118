@@ -6,10 +6,8 @@
  * 不做任何模拟应答；握手失败如实返回原因。
  */
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
-import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-import { zeusDshHome } from "./dsh-host.js";
+import { existsSync } from "node:fs";
+import { readPatch, upsertEntry, writePatch, type PatchEntry } from "./patch-io.js";
 
 export interface McpServerSpec {
   id: string;
@@ -20,35 +18,11 @@ export interface McpServerSpec {
   env?: Record<string, string>;
   url?: string;
   failOnStartupError?: boolean;
-}
-
-interface PatchEntry {
-  id?: string;
-  name?: string;
-  inject?: string[];
-  config?: Record<string, unknown>;
-  [key: string]: unknown;
+  /** 可选的真实工具试调：仅当调用方显式给出工具名与参数时才执行 tools/call。 */
+  testCall?: { name: string; args: Record<string, unknown> };
 }
 
 const MCP_CLIENT_PACKAGE = "@deepseek-ai/dsh-mcp-client";
-
-function profilePatchPath(): string {
-  return path.join(
-    zeusDshHome(),
-    "profiles",
-    process.env.ZEUS_DSH_PROFILE || "zeus",
-    "cordis.patch.yml",
-  );
-}
-
-function readPatchEntries(): { entries: PatchEntry[]; raw: string } {
-  const file = profilePatchPath();
-  if (!existsSync(file)) return { entries: [], raw: "" };
-  const raw = readFileSync(file, "utf8");
-  const parsed = parseYaml(raw) as PatchEntry[] | null;
-  if (!Array.isArray(parsed)) return { entries: [], raw };
-  return { entries: parsed, raw };
-}
 
 function normalizeSpec(entry: PatchEntry): McpServerSpec | null {
   if (entry.name !== MCP_CLIENT_PACKAGE) return null;
@@ -73,7 +47,7 @@ function normalizeSpec(entry: PatchEntry): McpServerSpec | null {
 
 export function listMcpServers(): { servers: McpServerSpec[]; parseError: string | null } {
   try {
-    const { entries } = readPatchEntries();
+    const { entries } = readPatch();
     const servers = entries
       .map(normalizeSpec)
       .filter((s): s is McpServerSpec => s !== null);
@@ -85,22 +59,6 @@ export function listMcpServers(): { servers: McpServerSpec[]; parseError: string
 }
 
 export function upsertMcpServer(spec: McpServerSpec): { ok: true } {
-  const file = profilePatchPath();
-  const { entries, parseError } = (() => {
-    if (!existsSync(file)) return { entries: [] as PatchEntry[], parseError: null as string | null };
-    try {
-      const parsed = parseYaml(readFileSync(file, "utf8")) as PatchEntry[] | null;
-      return { entries: Array.isArray(parsed) ? parsed : [], parseError: null };
-    } catch (error) {
-      return { entries: [] as PatchEntry[], parseError: error instanceof Error ? error.message : String(error) };
-    }
-  })();
-  if (parseError)
-    throw new Error(`档案 patch 含无法解析的内容（如 !!js 表达式），为避免覆盖未做修改：${parseError}`);
-
-  const filtered = entries.filter(
-    (entry) => !(entry.name === MCP_CLIENT_PACKAGE && entry.id === spec.id),
-  );
   const config: Record<string, unknown> = {
     serverName: spec.serverName,
     transport: spec.transport,
@@ -115,31 +73,22 @@ export function upsertMcpServer(spec: McpServerSpec): { ok: true } {
     throw new Error("http 传输需要 url");
   } else config.url = spec.url;
 
-  filtered.push({
-    id: spec.id,
-    name: MCP_CLIENT_PACKAGE,
-    config,
-  });
-  mkdirSyncGuard(path.dirname(file));
-  writeFileSync(file, stringifyYaml(filtered, { lineWidth: 0 }), "utf8");
+  writePatch((entries) =>
+    upsertEntry(entries, { id: spec.id, name: MCP_CLIENT_PACKAGE, config }),
+  );
   return { ok: true };
 }
 
 export function removeMcpServer(id: string): { removed: boolean } {
-  const file = profilePatchPath();
-  if (!existsSync(file)) return { removed: false };
-  const parsed = parseYaml(readFileSync(file, "utf8")) as PatchEntry[] | null;
-  if (!Array.isArray(parsed)) return { removed: false };
-  const filtered = parsed.filter(
-    (entry) => !(entry.name === MCP_CLIENT_PACKAGE && entry.id === id),
-  );
-  if (filtered.length === parsed.length) return { removed: false };
-  writeFileSync(file, stringifyYaml(filtered, { lineWidth: 0 }), "utf8");
-  return { removed: true };
-}
-
-function mkdirSyncGuard(dir: string): void {
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+  let removed = false;
+  writePatch((entries) => {
+    const next = entries.filter(
+      (entry) => !(entry.name === MCP_CLIENT_PACKAGE && entry.id === id),
+    );
+    removed = next.length !== entries.length;
+    return next;
+  });
+  return { removed };
 }
 
 // ===== 真实握手测试 =====
@@ -147,6 +96,8 @@ function mkdirSyncGuard(dir: string): void {
 export interface McpTestResult {
   handshake: { ok: boolean; detail: string; serverInfo: string | null };
   tools: { ok: boolean; detail: string; names: string[] };
+  /** 仅当 spec.testCall 显式给出时才有值；成败独立如实报告，不影响 tools.ok。 */
+  call: { ok: boolean; detail: string } | null;
 }
 
 interface JsonRpcMessage {
@@ -191,6 +142,7 @@ async function testStdioServer(spec: McpServerSpec): Promise<McpTestResult> {
     const result: McpTestResult = {
       handshake: { ok: false, detail: "", serverInfo: null },
       tools: { ok: false, detail: "", names: [] },
+      call: null,
     };
 
     return await new Promise<McpTestResult>((resolve) => {
@@ -244,11 +196,8 @@ async function testStdioServer(spec: McpServerSpec): Promise<McpTestResult> {
               detail: `发现 ${tools.length} 个工具`,
               names: tools.map((tool) => tool.name).slice(0, 30),
             };
-            // 实际调用首个带两个 number 参数的工具并验证结果（T22：调用 + 验证）
-            const target = tools.find(
-              (tool) => tool.inputSchema?.required?.length === 2,
-            );
-            if (!target) {
+            // tools/call 仅当调用方显式指定工具与参数（不自动挑选未知工具执行）
+            if (!spec.testCall) {
               clearTimeout(timer);
               finish();
               return;
@@ -258,18 +207,21 @@ async function testStdioServer(spec: McpServerSpec): Promise<McpTestResult> {
               jsonrpc: "2.0",
               id: 3,
               method: "tools/call",
-              params: { name: target.name, arguments: { a: 20, b: 22 } },
+              params: { name: spec.testCall.name, arguments: spec.testCall.args },
             });
           } else if (step === "call" && message.id === 3) {
             if (message.error) {
-              result.tools.detail += `；调用失败：${message.error.message}`;
+              result.call = { ok: false, detail: `调用失败：${message.error.message}` };
               clearTimeout(timer);
               finish();
               return;
             }
             const content = (message.result as { content?: Array<{ type: string; text?: string }> })?.content ?? [];
             const text = content.find((c) => c.type === "text")?.text ?? "";
-            result.tools.detail += `；调用 ${text === "42" ? "已验证（20+22=42）" : `返回 ${text.slice(0, 40)}（预期 42）`}`;
+            result.call = {
+              ok: true,
+              detail: `调用 ${spec.testCall!.name} 返回：${text.slice(0, 120) || "（无文本内容）"}`,
+            };
             clearTimeout(timer);
             finish();
           }
@@ -308,6 +260,7 @@ async function testHttpServer(spec: McpServerSpec): Promise<McpTestResult> {
     const result: McpTestResult = {
       handshake: { ok: false, detail: "", serverInfo: null },
       tools: { ok: false, detail: "", names: [] },
+      call: null,
     };
     const post = async (body: JsonRpcMessage) => {
       const response = await fetch(spec.url!, {
@@ -362,6 +315,22 @@ async function testHttpServer(spec: McpServerSpec): Promise<McpTestResult> {
         detail: `发现 ${list.length} 个工具`,
         names: list.map((tool) => tool.name).slice(0, 30),
       };
+      // tools/call 仅当调用方显式指定工具与参数（不自动挑选未知工具执行）
+      if (spec.testCall) {
+        const call = await post({
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: { name: spec.testCall.name, arguments: spec.testCall.args },
+        });
+        if (call.error) {
+          result.call = { ok: false, detail: `调用失败：${call.error.message}` };
+        } else {
+          const content = (call.result as { content?: Array<{ type: string; text?: string }> })?.content ?? [];
+          const text = content.find((c) => c.type === "text")?.text ?? "";
+          result.call = { ok: true, detail: `调用 ${spec.testCall.name} 返回：${text.slice(0, 120) || "（无文本内容）"}` };
+        }
+      }
     } catch (error) {
       if (!result.handshake.ok)
         result.handshake.detail = error instanceof Error ? error.message : String(error);

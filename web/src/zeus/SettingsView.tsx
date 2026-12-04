@@ -23,6 +23,8 @@ const CATEGORY_LABELS: Array<[Category, string, string]> = [
 
 interface SettingsViewProps {
   initialCategory: Category;
+  /** 从工作外壳「模式设置」进入时定位的模式 */
+  focusModeId?: string | null;
   auth: OrgInfo;
   modes: CatalogMode[];
   onPinnedModesReset: () => void;
@@ -34,6 +36,7 @@ interface SettingsViewProps {
 
 export function SettingsView({
   initialCategory,
+  focusModeId,
   auth,
   modes,
   onPinnedModesReset,
@@ -42,6 +45,10 @@ export function SettingsView({
   onOpenLegacy,
 }: SettingsViewProps) {
   const [category, setCategory] = useState<Category>(initialCategory);
+  useEffect(() => {
+    if (!focusModeId) return;
+    document.getElementById("zeus-mode-focus-row")?.scrollIntoView({ block: "center" });
+  }, [focusModeId]);
   const [extTab, setExtTab] = useState<"modes" | "plugins" | "skills" | "mcp">("modes");
 
   return (
@@ -192,7 +199,7 @@ function GeneralSection({ onPinnedModesReset }: { onPinnedModesReset: () => void
             className="min-h-8 rounded-lg border border-[#e0ded8] bg-white px-3 text-sm hover:bg-[#f4f3ef]"
             onClick={() => {
               if (window.confirm("恢复默认将清除你的固定与排序（不影响任何工作与作品），继续吗？"))
-                onPinnedModesReset();
+                void zeusApi.resetPinnedModes().then(onPinnedModesReset);
             }}
           >
             恢复默认
@@ -244,6 +251,10 @@ function ModelSection() {
   };
 
   const applyToHost = async () => {
+    // 如实告知：应用模型会重启 DSH 宿主，运行中工作的当前会话会被中断
+    if (!window.confirm("应用模型将重启 DSH 宿主：运行中工作的当前会话会被中断（工作记录保留），确定继续吗？")) {
+      return;
+    }
     setApplying(true);
     setError("");
     setNotice("");
@@ -252,7 +263,7 @@ function ModelSection() {
       await zeusApi.saveSettings("model", { magpieBaseUrl: baseUrl, defaultModel: model || null });
       const response = await zeusApi.applyModel(models);
       setNotice(
-        `已写入 ZEUS 档案并重启宿主（${response.host.state}）。运行中的任务保留原模型路由。`,
+        `已写入 ZEUS 档案并重启宿主（${response.host.state}）。运行中工作的当前会话已按提示中断；重新打开工作即用新模型。`,
       );
     } catch (failure) {
       setError((failure as Error).message);
@@ -401,7 +412,13 @@ function ExtensionsSection({
         <div className="mt-3">
           <ul className="divide-y divide-[#eeece6]">
             {modes.map((mode) => (
-              <li key={mode.modeId} className="flex flex-wrap items-center justify-between gap-2 py-3">
+              <li
+                key={mode.modeId}
+                id={focusModeId === mode.modeId ? "zeus-mode-focus-row" : undefined}
+                className={`flex flex-wrap items-center justify-between gap-2 py-3 ${
+                  focusModeId === mode.modeId ? "rounded-lg bg-[#eaf3ec] px-2 ring-1 ring-[#1d5c47]" : ""
+                }`}
+              >
                 <div className="min-w-0">
                   <p className="text-sm text-[#1d2b24]">
                     {mode.displayName}

@@ -4,12 +4,11 @@
  * agent-default-model）→ 宿主重启后生效。密钥经环境变量注入宿主进程，
  * 不写入 patch 文件。
  */
-import { writeFileSync, mkdirSync } from "node:fs";
-import path from "node:path";
 import { getDb } from "../db.js";
 import type { Principal } from "../auth.js";
-import { zeusDshHome, dshHost } from "./dsh-host.js";
+import { dshHost } from "./dsh-host.js";
 import { DEFAULT_MAGPIE_BASEURL } from "./magpie.js";
+import { readPatch, upsertEntry, writePatch } from "./patch-io.js";
 
 export type ZeusSettingsKey = "general" | "model" | "files" | "extensions" | "about";
 
@@ -74,41 +73,42 @@ export async function writeSettings<T extends object>(
 
 /**
  * 把模型配置写入 ZEUS 档案的 cordis.patch.yml。
- * 返回需要注入宿主进程的环境变量（密钥不落盘到 patch）。
+ * 受控合并：仅 upsert llm-pi-ai 与 agent-default-model 两条，
+ * 其余条目（webserver / dsh-mcp-client / ui-settings…）原样保留；
+ * 解析失败或写入异常时不动原文件。密钥不落盘到 patch。
  */
 export function writeDshModelPatch(model: ModelSettings, models: string[]): Record<string, string> {
-  const profileDir = path.join(zeusDshHome(), "profiles", process.env.ZEUS_DSH_PROFILE || "zeus");
-  mkdirSync(profileDir, { recursive: true });
-  const providerModels = (models.length > 0 ? models : ["default"])
-    .slice(0, 200)
-    .map(
-      (id) => `          - id: ${JSON.stringify(id)}
-            name: ${JSON.stringify(id)}`,
-    )
-    .join("\n");
-  const patch = `# ZEUS 生成的模型层 patch（由设置页维护；手工改动会被下次保存覆盖）
-- id: llm-pi-ai
-  name: "@deepseek-ai/dsh-llm-pi-ai"
-  config:
-    providers:
-      magpie:
-        displayName: Magpie 网关
-        apiKeyEnv: ZEUS_MAGPIE_API_KEY
-        api: openai-completions
-        baseURL: ${JSON.stringify(model.magpieBaseUrl.replace(/\/+$/, "") + "/v1")}
-        models:
-${providerModels}
-        compat:
-          supportsDeveloperRole: false
-          supportsStore: false
-          maxTokensField: max_tokens
-- id: agent-default-model
-  name: "@deepseek-ai/dsh-agent-default-model"
-  config:
-    provider: magpie
-${model.defaultModel ? `    model: ${JSON.stringify(model.defaultModel)}` : "#    model: 由用户在设置中选择"}
-`;
-  writeFileSync(path.join(profileDir, "cordis.patch.yml"), patch, "utf8");
+  const doc = readPatch();
+  if (doc.parseError) throw new Error(doc.parseError);
+  const baseURL = model.magpieBaseUrl.replace(/\/+$/, "") + "/v1";
+  const providerModels = (models.length > 0 ? models : ["default"]).slice(0, 200).map((id) => ({ id, name: id }));
+  const agentConfig: Record<string, unknown> = { provider: "magpie" };
+  if (model.defaultModel) agentConfig.model = model.defaultModel;
+  writePatch((entries) =>
+    upsertEntry(
+      upsertEntry(entries, {
+        id: "llm-pi-ai",
+        name: "@deepseek-ai/dsh-llm-pi-ai",
+        config: {
+          providers: {
+            magpie: {
+              displayName: "Magpie 网关",
+              apiKeyEnv: "ZEUS_MAGPIE_API_KEY",
+              api: "openai-completions",
+              baseURL,
+              models: providerModels,
+              compat: {
+                supportsDeveloperRole: false,
+                supportsStore: false,
+                maxTokensField: "max_tokens",
+              },
+            },
+          },
+        },
+      }),
+      { id: "agent-default-model", name: "@deepseek-ai/dsh-agent-default-model", config: agentConfig },
+    ),
+  );
   return process.env.ZEUS_MAGPIE_API_KEY ? { ZEUS_MAGPIE_API_KEY: process.env.ZEUS_MAGPIE_API_KEY } : {};
 }
 

@@ -16,6 +16,7 @@ import { HomeView } from "./zeus/HomeView.js";
 import { WorkShell } from "./zeus/WorkShell.js";
 import { ModePicker } from "./zeus/ModePicker.js";
 import { SettingsView } from "./zeus/SettingsView.js";
+import type { GeneralSettings } from "./zeus/types.js";
 import { zeusApi } from "./zeus/api.js";
 import type { CatalogMode, ZeusWork } from "./zeus/types.js";
 import {
@@ -35,7 +36,7 @@ const navClass =
 type ZeusSection =
   | { kind: "home" }
   | { kind: "work"; workId: string }
-  | { kind: "settings"; category: string };
+  | { kind: "settings"; category: string; modeId?: string };
 
 function readZeusSection(): ZeusSection | null {
   const raw = window.location.hash.replace(/^#\/?/, "");
@@ -44,15 +45,21 @@ function readZeusSection(): ZeusSection | null {
   if (hashPath === "home") return { kind: "home" };
   const [section, id] = hashPath.split("/");
   if (section === "work" && id) return { kind: "work", workId: decodeURIComponent(id) };
-  if (section === "settings")
-    return { kind: "settings", category: id && id.length > 0 ? id : "general" };
+  if (section === "settings") {
+    const mode = new URLSearchParams(raw.split("?")[1] ?? "").get("mode");
+    return { kind: "settings", category: id && id.length > 0 ? id : "general", modeId: mode ?? undefined };
+  }
   return null;
 }
 
 function zeusHash(section: ZeusSection): string {
   if (section.kind === "home") return "#/home";
   if (section.kind === "work") return "#/work/" + encodeURIComponent(section.workId);
-  return "#/settings/" + encodeURIComponent(section.category);
+  return (
+    "#/settings/" +
+    encodeURIComponent(section.category) +
+    (section.modeId ? `?mode=${encodeURIComponent(section.modeId)}` : "")
+  );
 }
 
 export default function App() {
@@ -102,7 +109,8 @@ function ZeusApp({
   const [dshUrl, setDshUrl] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [openWorksOpen, setOpenWorksOpen] = useState(false);
-  const [settingsCategory, setSettingsCategory] = useState<string | null>(null);
+  // 常规设置（默认打开方式等；异步加载，缺省视为独立窗口）
+  const [generalSettings, setGeneralSettings] = useState<GeneralSettings | null>(null);
   const [catalogRevision, setCatalogRevision] = useState(0);
   const [desktopTabs, setDesktopTabs] = useState<DesktopTabInfo[]>([]);
   const catalogLoaded = useRef(false);
@@ -131,6 +139,7 @@ function ZeusApp({
     void zeusApi
       .settings("general")
       .then(({ value }) => {
+        setGeneralSettings(value);
         document.documentElement.style.fontSize = value.fontSize === "large" ? "18px" : "";
         document.documentElement.dataset.zeusTheme = value.theme;
       })
@@ -232,7 +241,7 @@ function ZeusApp({
               title: work.title,
               modeName: mode.displayName,
             },
-            "window",
+            generalSettings?.newWorkOpenMode ?? "window",
           );
           refreshWorks();
         } else {
@@ -243,7 +252,7 @@ function ZeusApp({
         setFailure(setError, failure);
       }
     },
-    [works, navigate, ensureDsh, refreshWorks],
+    [works, navigate, ensureDsh, refreshWorks, generalSettings],
   );
 
   const openWork = useCallback(
@@ -282,14 +291,6 @@ function ZeusApp({
     });
   }, []);
 
-  if (!auth)
-    return <LoginView onLogin={(info) => { catalogLoaded.current = false; setAuth(info); }} />;
-
-  const currentWork =
-    section.kind === "work" ? works.find((w) => w.id === section.workId) ?? null : null;
-  const currentMode =
-    currentWork ? modes.find((m) => m.modeId === currentWork.modeId) ?? null : null;
-
   const renderEmbed = useCallback(
     (url: string) => {
       // 桌面端：面板经 WebContentsView（独立分区）承载，不渲染 iframe 免得
@@ -307,12 +308,19 @@ function ZeusApp({
     [],
   );
 
-  if (section.kind === "settings" && settingsCategory === null) {
-    // 进入设置页时保存来源，关闭返回原位置
-    setSettingsCategory(section.category);
-  }
-  const effectiveSettingsCategory =
-    section.kind === "settings" ? section.category : settingsCategory ?? "general";
+  // 进入设置前的位置：关闭设置时返回（而非固定回首页）
+  const settingsReturnRef = useRef<ZeusSection>({ kind: "home" });
+  useEffect(() => {
+    if (section.kind !== "settings") settingsReturnRef.current = section;
+  }, [section]);
+
+  if (!auth)
+    return <LoginView onLogin={(info) => { catalogLoaded.current = false; setAuth(info); }} />;
+
+  const currentWork =
+    section.kind === "work" ? works.find((w) => w.id === section.workId) ?? null : null;
+  const currentMode =
+    currentWork ? modes.find((m) => m.modeId === currentWork.modeId) ?? null : null;
 
   return (
     <div className="min-h-dvh bg-[#f7f7f5]">
@@ -341,7 +349,31 @@ function ZeusApp({
             onNewWork={() => setPickerOpen(true)}
             onOpenWorks={() => setOpenWorksOpen(true)}
             onSettings={() => navigate({ kind: "settings", category: "general" })}
-            onModeSettings={(modeId) => navigate({ kind: "settings", category: "extensions" })}
+            onModeSettings={(modeId) => navigate({ kind: "settings", category: "extensions", modeId })}
+            onDuplicate={() => {
+              if (section.kind !== "work") return;
+              void (async () => {
+                try {
+                  const { work: copy } = await zeusApi.duplicateWork(section.workId);
+                  setWorks((list) => [copy, ...list]);
+                  const mode = modes.find((m) => m.modeId === copy.modeId);
+                  if (isDesktop() && mode) {
+                    const url = await ensureDsh();
+                    if (url) {
+                      await openWorkView(
+                        { workId: copy.id, panelKey: mode.panelKey, dshUrl: url, title: copy.title, modeName: mode.displayName },
+                        "window",
+                      );
+                      refreshWorks();
+                      return;
+                    }
+                  }
+                  navigate({ kind: "work", workId: copy.id });
+                } catch (failure) {
+                  setFailure(setError, failure);
+                }
+              })();
+            }}
             onWorkChanged={() => {
               refreshWorks();
               refreshCatalog();
@@ -359,20 +391,13 @@ function ZeusApp({
         ))}
       {section.kind === "settings" && (
         <SettingsView
-          initialCategory={effectiveSettingsCategory as "general"}
+          initialCategory={section.category as "general"}
+          focusModeId={section.kind === "settings" ? section.modeId ?? null : null}
           auth={auth}
           modes={modes}
-          onPinnedModesReset={() => {
-            void (async () => {
-              for (const mode of modes.filter((m) => m.pinned)) await zeusApi.pin(mode.modeId, false);
-              refreshCatalog();
-            })();
-          }}
+          onPinnedModesReset={refreshCatalog}
           onSignOut={signOut}
-          onClose={() => {
-            setSettingsCategory(null);
-            navigate({ kind: "home" }, true);
-          }}
+          onClose={() => navigate(settingsReturnRef.current, true)}
           onOpenLegacy={onLegacy}
         />
       )}
@@ -509,7 +534,6 @@ function WorkLoader({
       .work(workId)
       .then(({ work }) => onLoaded(work))
       .catch(() => onMissing());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workId]);
   return (
     <div className="grid min-h-dvh place-items-center text-sm text-[#8a887f]">正在读取工作…</div>

@@ -17,7 +17,6 @@ const record = (name, ok, detail) => {
 };
 
 const fixturePath = path.join(process.cwd(), "tests", "fixtures", "zeus-demo-mcp.mjs");
-const fixtureUrl = process.argv[3] || `node "${fixturePath}"`;
 
 const loginFile = path.join(process.env.LOCALAPPDATA || "", "Poros", "ide", "owner-login.txt");
 const fields = Object.fromEntries(
@@ -73,8 +72,11 @@ const added = listBody.servers?.find((s) => s.id === spec.id);
 record("列表读回含新增条目", Boolean(added) && added.serverName === spec.serverName,
   added ? `transport=${added.transport} command=${added.command}` : "未找到");
 
-// 3) 真实握手（UI 之外的 API 路径）
-const testResponse = await authed("/api/zeus/mcp/test", { method: "POST", body: JSON.stringify(spec) });
+// 3) 真实握手（UI 之外的 API 路径）；tools/call 显式指定 demo_add（不自动挑工具）
+const testResponse = await authed("/api/zeus/mcp/test", {
+  method: "POST",
+  body: JSON.stringify({ ...spec, testCall: { name: "demo_add", args: { a: 20, b: 22 } } }),
+});
 const testBody = await testResponse.json();
 const t = testBody.result ?? {};
 record(
@@ -88,9 +90,9 @@ record(
   `${t.tools?.detail} — ${(t.tools?.names ?? []).join(",")}`,
 );
 record(
-  "真实调用工具并验证结果",
-  (t.tools?.detail ?? "").includes("已验证（20+22=42）"),
-  t.tools?.detail ?? "",
+  "显式指定工具试调（demo_add 20+22）",
+  t.call?.ok === true && (t.call?.detail ?? "").includes("42"),
+  t.call?.detail ?? "未执行试调",
 );
 
 // 4) UI：设置→扩展与模式→MCP 显示列表与握手结果
