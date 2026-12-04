@@ -1,0 +1,173 @@
+/* Zeus bridge client half: reports the real runtime panel registry to the host
+   route, and honors ?zeusPanel=<key> by selecting that panel once it appears.
+   Pure observation and navigation; panels stay owned by their plugins. */
+window.__ModuleLoader__.load({
+  id: 'zeus-bridge',
+  factory(_require) {
+    const REPORT_DEBOUNCE_MS = 400;
+    const OPEN_TIMEOUT_MS = 20000;
+
+    function labelOf(value) {
+      if (typeof value === 'string') return value;
+      if (typeof value === 'function') {
+        try {
+          const out = value();
+          return typeof out === 'string' ? out : null;
+        } catch {
+          return null;
+        }
+      }
+      return null;
+    }
+
+    function collectPanels(ctx) {
+      const labels = new Map();
+      const orders = new Map();
+      try {
+        for (const entry of ctx.slots.entriesOfSlot('sidebar.panellist')) {
+          const id = entry?.options?.id;
+          if (typeof id !== 'string') continue;
+          const label = labelOf(entry?.options?.label);
+          if (label) labels.set(id, label);
+          if (Number.isFinite(entry?.options?.order)) orders.set(id, entry.options.order);
+        }
+      } catch {
+        // 侧栏枚举失败不影响主清单上报。
+      }
+      const seen = new Set();
+      const panels = [];
+      for (const entry of ctx.slots.entriesOfSlot('main')) {
+        const key = entry?.options?.key;
+        if (typeof key !== 'string' || seen.has(key)) continue;
+        seen.add(key);
+        panels.push({
+          key,
+          label: labels.get(key) ?? null,
+          order: orders.get(key) ?? null,
+          source: 'runtime',
+        });
+      }
+      return panels;
+    }
+
+    async function report(ctx, panels) {
+      try {
+        await fetch('/zeus-bridge/api/panels', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ panels, href: location.href }),
+        });
+      } catch {
+        // 上报失败不打扰宿主；ZEUS 侧会回落到静态清单扫描。
+      }
+      void ctx;
+    }
+
+    function tryOpenRequestedPanel(ctx) {
+      // 参数经 URL hash 传递：DSH 的 token 握手重定向会剥掉查询串，hash 保留。
+      let requested = null;
+      try {
+        const url = new URL(location.href);
+        requested = url.searchParams.get('zeusPanel');
+        if (!requested) {
+          const hash = location.hash.replace(/^#/, '');
+          for (const part of hash.split('&')) {
+            const [key, value] = part.split('=');
+            if (key === 'zeusPanel' && value) requested = decodeURIComponent(value);
+          }
+        }
+      } catch {
+        requested = null;
+      }
+      if (!requested) return () => {};
+
+      // 新工作视图的首次加载会弹宿主首启说明（Preview Notice / Continue），
+      // 在等待面板期间自动放行，保证模式界面直接呈现。
+      const dismissFirstRunNotice = () => {
+        try {
+          // 1) 文字型确认钮（Preview Notice / Continue）
+          const button = [...document.querySelectorAll('button')].find(button =>
+            /^(continue|继续|got it|知道了|确定)$/i.test((button.textContent || '').trim()),
+          );
+          if (button) {
+            button.click();
+            return true;
+          }
+          // 2) 引导弹窗（Get started 等）的无文字关闭钮：仅当其与引导文案同容器时点击
+          const marker = [...document.querySelectorAll('*')].find(
+            el => el.children.length === 0 && (el.textContent || '').trim() === 'Get started',
+          );
+          if (marker) {
+            let node = marker;
+            for (let up = 0; up < 12 && node; up += 1) {
+              node = node.parentElement;
+              if (!node) break;
+              const close = [...node.querySelectorAll('button')].find(
+                b => /^(close|关闭)$/i.test(b.getAttribute('aria-label') || ''),
+              );
+              if (close) {
+                close.click();
+                return true;
+              }
+            }
+          }
+        } catch {
+          /* DOM 未就绪则下一轮再试 */
+        }
+        return false;
+      };
+
+      const startedAt = Date.now();
+      let sawNotice = false;
+      let opened = false;
+      const attempt = () => {
+        try {
+          const keys = new Set(
+            ctx.slots.entriesOfSlot('main').map(entry => entry?.options?.key).filter(Boolean),
+          );
+          if (!keys.has(requested)) return false;
+          ctx.layout.selectPanel(requested);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      const timer = setInterval(() => {
+        const expired = Date.now() - startedAt > OPEN_TIMEOUT_MS;
+        if (dismissFirstRunNotice()) sawNotice = true;
+        if (attempt()) opened = true;
+        // 停止条件：面板已选中，且（从没见过弹窗 且 已超过弹窗通常出现的时间）或 已见过并放行弹窗
+        const noticePhaseDone = sawNotice || Date.now() - startedAt > 12000;
+        if ((opened && noticePhaseDone) || expired) clearInterval(timer);
+      }, 700);
+      return () => clearInterval(timer);
+    }
+
+    return {
+      inject: ['slots', 'layout'],
+      apply(ctx) {
+        let timer = null;
+        const scheduleReport = () => {
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(() => {
+            timer = null;
+            void report(ctx, collectPanels(ctx));
+          }, REPORT_DEBOUNCE_MS);
+        };
+
+        ctx.effect(() => {
+          const offMain = ctx.slots.subscribe('main', scheduleReport);
+          const offSide = ctx.slots.subscribe('sidebar.panellist', scheduleReport);
+          scheduleReport();
+          const stopOpen = tryOpenRequestedPanel(ctx);
+          return () => {
+            offMain();
+            offSide();
+            stopOpen();
+            if (timer) clearTimeout(timer);
+          };
+        }, 'zeus-bridge: observe panels');
+      },
+    };
+  },
+});

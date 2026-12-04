@@ -127,6 +127,13 @@ await cp(
   { recursive: true },
 );
 await mkdir(path.join(workspace, "desktop"), { recursive: true });
+// 内置 DSH 插件随包分发：干净机器无需开发目录（ensureZeusPlugins 运行时装配）
+await mkdir(path.join(workspace, "dsh-plugin"), { recursive: true });
+for (const name of ["zeus", "zeus-bridge", "zeus-seventh-mode"]) {
+  await cp(path.join(root, "dsh-plugin", name), path.join(workspace, "dsh-plugin", name), {
+    recursive: true,
+  });
+}
 await cp(path.join(root, "desktop/main.cjs"), path.join(workspace, "desktop/main.cjs"));
 await cp(path.join(root, "desktop/package.json"), path.join(workspace, "desktop/package.json"));
 await cp(

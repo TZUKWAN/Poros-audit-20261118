@@ -9,6 +9,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { ensureZeusPlugins } from "./plugins.js";
 
 export type DshHostState = "stopped" | "starting" | "running" | "failed";
 
@@ -187,6 +188,8 @@ class DshHostManager {
     const entry = dshCliEntry();
     const nodeBinary = await resolveDshNodeBinary();
     mkdirSync(home, { recursive: true });
+    // 内置插件装配：干净机器上把随包插件 junction 进档案并登记 bundles
+    ensureZeusPlugins();
     this.cleanupChild();
     this.state = "starting";
     this.url = null;

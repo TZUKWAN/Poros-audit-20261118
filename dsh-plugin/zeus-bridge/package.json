@@ -1,0 +1,23 @@
+{
+  "name": "zeus-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ZEUS 桥：向 ZEUS 外壳上报真实注册的面板清单，并支持通过 URL 参数打开指定面板。所有业务面板仍归各自插件所有。",
+  "type": "module",
+  "exports": {
+    ".": "./host/index.js",
+    "./client": "./client/client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [],
+      "external": []
+    }
+  }
+}

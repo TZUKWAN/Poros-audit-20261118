@@ -30,3 +30,6 @@ deploy/.env
 relay/.dev.vars
 relay/.wrangler/
 .zeus-backup-test/
+dsh-plugin/**/.claude/
+dsh-plugin/**/.audit/
+dsh-plugin/**/zeus-dist/
