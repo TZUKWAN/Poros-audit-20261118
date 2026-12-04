@@ -27,6 +27,7 @@ import {
   testMcpServer,
   type McpServerSpec,
 } from "../zeus/mcp.js";
+import { exportBackup } from "../zeus/backup.js";
 
 const modeIdSchema = z.string().min(1).max(120);
 
@@ -443,5 +444,20 @@ export async function registerZeusRoutes(app: FastifyInstance) {
     const spec = mcpSpecSchema.parse(req.body) as unknown as McpServerSpec;
     const result = await testMcpServer(spec);
     return { ok: true, result };
+  });
+
+  // ---------- 备份（规范 §7.5/T29）----------
+  app.post("/api/zeus/backup/export", async (req, reply) => {
+    const p = requirePrincipal(req, reply);
+    if (!p) return;
+    if (p.role !== "ADMIN") throw new ApiError(403, "备份导出需要 ADMIN 角色");
+    const body = z.object({ directory: z.string().min(1).max(500) }).parse(req.body);
+    try {
+      const result = await exportBackup(body.directory);
+      return { ok: true, ...result };
+    } catch (error) {
+      // 备份失败均为管理员可诊断问题（目录/docker/凭据），如实带出原因
+      throw new ApiError(400, error instanceof Error ? error.message : "备份导出失败");
+    }
   });
 }

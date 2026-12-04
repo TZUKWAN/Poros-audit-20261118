@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { zeusApi } from "./api.js";
+import { getToken } from "../api.js";
 import { categoryLabel, type CatalogMode, type GeneralSettings, type MagpieTestResult, type ModelSettings } from "./types.js";
 import { api } from "../api.js";
 import type { OrgInfo } from "../api.js";
@@ -480,6 +481,40 @@ function ExtensionsSection({
 }
 
 function FilesSection() {
+  const [directory, setDirectory] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{
+    file: string;
+    bytes: number;
+    verify: { ok: boolean; detail: string };
+    tables: Array<{ name: string; rows: number }>;
+  } | null>(null);
+  const [error, setError] = useState("");
+
+  const exportBackup = async () => {
+    if (!directory.trim()) {
+      setError("请先填写备份目录（绝对路径）");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setResult(null);
+    try {
+      const response = await fetch("/api/zeus/backup/export", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${getToken()}` },
+        body: JSON.stringify({ directory: directory.trim() }),
+      });
+      const body = await response.json();
+      if (!response.ok || body.ok === false) throw new Error(body.error || `HTTP ${response.status}`);
+      setResult(body);
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div>
       <h2 className="text-lg font-semibold text-[#1d2b24]">文件与恢复</h2>
@@ -490,10 +525,48 @@ function FilesSection() {
         <Row label="启动恢复上次工作" hint="在常规中设置；恢复身份与布局，任务续接按实际能力">
           <span className="text-sm text-[#8a887f]">见常规</span>
         </Row>
+        <Row label="备份导出" hint="对当前工作数据库执行真实 pg_dump 并在临时库做还原校验（ADMIN）">
+          <div className="flex items-center gap-2">
+            <input
+              aria-label="备份目录"
+              placeholder="备份目录（绝对路径，如 D:\backups）"
+              className="h-9 w-64 rounded-lg border border-[#e0ded8] px-3 text-sm"
+              value={directory}
+              onChange={(event) => setDirectory(event.target.value)}
+            />
+            <button
+              className="min-h-8 rounded-lg border border-[#e0ded8] bg-white px-3 text-sm hover:bg-[#f4f3ef] disabled:opacity-60"
+              disabled={busy || !directory.trim()}
+              onClick={() => void exportBackup()}
+            >
+              {busy ? "导出中…" : "导出"}
+            </button>
+          </div>
+        </Row>
+        <Row label="从备份恢复" hint="覆盖式还原属破坏性操作，保留为手册流程；此处提供还原校验">
+          <span className="text-xs text-[#9a978f]">校验随导出自动执行（临时库 + 行数对比）</span>
+        </Row>
         <Row label="存储位置" hint="ZEUS 工作数据存于本机应用数据目录；模式作品由对应插件管理">
           <span className="max-w-[280px] truncate text-xs text-[#8a887f]">详见交付文档「迁移与恢复」</span>
         </Row>
       </div>
+      {error && <p role="alert" className="mt-2 text-sm text-[#a1301c]">{error}</p>}
+      {result && (
+        <div className="mt-3 rounded-xl border border-[#e0ded8] bg-white p-3 text-sm">
+          <p className={result.verify.ok ? "text-[#1d5c47]" : "text-[#a1301c]"}>
+            还原校验：{result.verify.detail}
+          </p>
+          <p className="mt-1 text-xs text-[#6b695f]">
+            文件 {result.file}（{result.bytes.toLocaleString()} 字节）
+          </p>
+          <details className="mt-1">
+            <summary className="cursor-pointer text-xs text-[#6b695f]">表行数清单</summary>
+            <p className="mt-1 text-xs text-[#9a978f]">
+              {result.tables.map((table) => `${table.name}:${table.rows}`).join(" · ")}
+            </p>
+          </details>
+        </div>
+      )}
     </div>
   );
 }
