@@ -1,0 +1,4 @@
+- insert:
+  - id: zeus-bridge
+    name: zeus-bridge
+    config: {}

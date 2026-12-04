@@ -1,0 +1,61 @@
+{
+  "sourceInstalledAndFinalPackagedResourcesMatch": true,
+  "files": [
+    {
+      "path": "desktop/ide/main.cjs",
+      "sha256": "c6aeb84830b358dea1ef7b86aca034c53ae32679320939d8881a6219a951c33c"
+    },
+    {
+      "path": "desktop/ide/preload.cjs",
+      "sha256": "a223904907668273b01e5109bca8de56ee8ea3611c2281ed463240ecf672673b"
+    },
+    {
+      "path": "desktop/ide/loading.html",
+      "sha256": "6fbf01ad4443b92f97c74e9415bfa37a5fc3298e84756a4eadf8327c61d96dfa"
+    },
+    {
+      "path": "scripts/start-local.mjs",
+      "sha256": "0e2693e23bc364a4135ba87c8801b6288fd7250fd713a68afc7024878a911cf2"
+    },
+    {
+      "path": "scripts/build-desktop.mjs",
+      "sha256": "680f8d3c4a9b22ffafc531d66b565212e591b618b5b6f69513ad0a38f95f6027"
+    },
+    {
+      "path": "deploy/start-mobile.ps1",
+      "sha256": "07011fd69196026d884ee301f99058152de21085e093f3e185c20ab89ede0eb7"
+    },
+    {
+      "path": "deploy/private-state.ps1",
+      "sha256": "3a71e8cb2b1c8de5b6eb3201eaa9113d489f93236b5604dc897607d250478b35"
+    },
+    {
+      "path": "dist/src/server/app.js",
+      "sha256": "3e56499425e70b8eb352242931cc2816865933adc871769e3391359a6f884e17"
+    },
+    {
+      "path": "dist/src/server/ide/delivery.js",
+      "sha256": "c64d4c493fcd38bfda4bd13564690991e1793e9df022d1f74d606bbd20fd0599"
+    },
+    {
+      "path": ".compiler-build/compile.cjs",
+      "sha256": "5cc23d70acfb9d4b69a98271f56b0a08aaf707ad182459f3c5bcd94c217f464d"
+    },
+    {
+      "path": ".app-runtime/runtime.mjs",
+      "sha256": "fb6202abf5d05e2859d211322deebb31feeacf228fd6fb8af9bc46a5acc3d991"
+    },
+    {
+      "path": "prisma/schema.prisma",
+      "sha256": "7556955b82266cd90e39ecc84d2041a410e00c663d70d644c0a7dcbc3a259eb5"
+    },
+    {
+      "path": "package.json",
+      "sha256": "3ecd906a2bfd1774016b275ecb95da11cef73b0bf54ef51564975bd55c40288f"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "577115f9007944a1b96cd1bcc2b68052a37dcc93b093c7e7abef94b3edbbb9d6"
+    }
+  ]
+}

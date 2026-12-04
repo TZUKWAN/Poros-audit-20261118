@@ -1,0 +1,21 @@
+[
+ {
+  "name": "桌面默认进入 ZEUS 首页",
+  "ok": true
+ },
+ {
+  "name": "目录卡片渲染",
+  "ok": true,
+  "detail": "cards=7"
+ },
+ {
+  "name": "新工作默认开独立窗口",
+  "ok": false,
+  "detail": "windows=1"
+ },
+ {
+  "name": "执行完成",
+  "ok": false,
+  "detail": "Error: electronApplication.evaluate: TypeError: Cannot read properties of undefined (reading 'webContents')\n    at eval (eval at evaluate (:370:30), <anonymous>:1:56)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)"
+ }
+]

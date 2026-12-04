@@ -1,0 +1,26 @@
+{
+  "name": "zeus",
+  "version": "0.2.0",
+  "description": "Zeus：METIS、ARES、URANIA、大衍、Mercury、Coeus 的统一入口。",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test tests/client.test.js",
+    "test:host": "node tests/host-browser.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": ["index.js", "client/", "cordis.patch.yml", "icon.svg", "README.md"],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-layout", "@deepseek-ai/dsh-client-ui-sidebar"]
+    }
+  }
+}

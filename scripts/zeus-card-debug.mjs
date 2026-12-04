@@ -1,0 +1,31 @@
+import { chromium } from "playwright-core";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+const baseUrl = "http://127.0.0.1:8790";
+const loginFile = path.join(process.env.LOCALAPPDATA, "Poros", "ide", "owner-login.txt");
+const fields = Object.fromEntries(readFileSync(loginFile, "utf8").trim().split(/\r?\n/).map((l) => { const i = l.indexOf(":"); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }));
+const login = await fetch(baseUrl + "/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ organizationId: fields.Organization || fields["组织 ID"], email: fields.Email || fields["邮箱"], password: fields.Password || fields["密码"] }) });
+const token = (await login.json()).token;
+const browser = await chromium.launch({ headless: true });
+const page = await (await browser.newContext({ viewport: { width: 1366, height: 860 } })).newPage();
+await page.addInitScript((v) => localStorage.setItem("poros-token", v), token);
+await page.goto(baseUrl + "/#/home", { waitUntil: "domcontentloaded" });
+try {
+  await page.waitForSelector("text=选择模式，直接工作", { timeout: 30000 });
+} catch {}
+await page.waitForTimeout(3000);
+console.log("url:", page.url());
+console.log("alerts:", JSON.stringify(await page.locator("[role=alert]").allTextContents().catch(() => [])));
+console.log("has tablist:", await page.getByRole("tablist", { name: "目录范围" }).count());
+console.log("body text head:", JSON.stringify(((await page.locator("body").textContent()) ?? "").slice(0, 300)));
+await page.getByRole("tab", { name: /全部模式/ }).click();
+await page.waitForTimeout(1500);
+console.log("cards total:", await page.locator("ul.grid > li").count());
+const card = page.locator("ul.grid > li", { hasText: "zeus-seventh-mode" }).first();
+console.log("card count:", await page.locator("ul.grid > li", { hasText: "zeus-seventh-mode" }).count());
+console.log("card text:", JSON.stringify((await card.textContent() ?? "").slice(0, 200)));
+console.log("buttons:", JSON.stringify(await card.locator("button").allTextContents()));
+await page.screenshot({ path: ".zeus-evidence/seventh-card-debug.png" });
+await browser.close();
+process.exit(0);
+await browser.close();

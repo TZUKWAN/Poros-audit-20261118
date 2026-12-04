@@ -1,0 +1,10 @@
+{
+  "installer": "D:\\METIS超级合并\\场景智能体\\pi-scenario\\.ide-desktop-build\\artifacts\\Poros-IDE-Setup-1.0.0.exe",
+  "bytes": 252094937,
+  "sha256": "8f1fdc0d000a059a9d70a906ff2b473d8652509083fcd5f7d822405bc3112338",
+  "electron": "45.5.0",
+  "node": "24.22.3",
+  "codeSignature": "NotSigned",
+  "userDataIncluded": false,
+  "apiAndPrismaBundled": true
+}

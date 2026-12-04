@@ -1,0 +1,16 @@
+[
+ {
+  "name": "安装版启动进入 ZEUS 首页",
+  "ok": true
+ },
+ {
+  "name": "安装版目录渲染",
+  "ok": true,
+  "detail": "cards=7"
+ },
+ {
+  "name": "截图证据",
+  "ok": true,
+  "detail": "D:\\METIS超级合并\\场景智能体\\pi-scenario\\.zeus-evidence\\installed-ide-test-05c8ce293bf8\\installed-home.png"
+ }
+]

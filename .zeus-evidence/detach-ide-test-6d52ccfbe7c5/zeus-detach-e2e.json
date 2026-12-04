@@ -1,0 +1,17 @@
+[
+ {
+  "name": "同窗口两工作并存",
+  "ok": true,
+  "detail": "[\"cmx8n74c10001gdcwvf45p0n3\",\"cmx8n77fk0003gdcw33qccnel\"]"
+ },
+ {
+  "name": "同窗口切标签：顶栏路由跟随激活工作",
+  "ok": true,
+  "detail": "期望=45p0n3 hash=#/work/cmx8n74c10001gdcwvf45p0n3"
+ },
+ {
+  "name": "执行完成",
+  "ok": false,
+  "detail": "Error: electronApplication.evaluate: TypeError: Invalid URL\n    at new URL (node:internal/url:895:25)\n    at eval (eval at evaluate (:370:30), <anonymous>:4:13)\n    at Array.map (<anonymous>)\n    at eval (eval at evaluate (:370:30), <anonymous>:2:35)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)\n    at Ao.getGlobalTracingHelper (D:\\METIS超级合并"
+ }
+]

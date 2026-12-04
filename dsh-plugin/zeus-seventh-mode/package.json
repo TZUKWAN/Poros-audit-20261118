@@ -1,0 +1,30 @@
+{
+  "name": "zeus-seventh-mode",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ZEUS 第七模式验收样例：标准 DSH bundle，独立 main 槽专业面板。安装后应免改外壳进入模式目录。",
+  "type": "module",
+  "exports": {
+    ".": "./host/index.js",
+    "./client": "./client/client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [],
+      "external": []
+    }
+  },
+  "zeus": {
+    "mode": {
+      "launchKind": "workspace",
+      "multiInstance": true,
+      "availability": "ready"
+    }
+  }
+}

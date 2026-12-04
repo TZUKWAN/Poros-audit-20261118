@@ -1,0 +1,35 @@
+[
+ {
+  "name": "工作视图附着（本地任务运行中）",
+  "ok": true
+ },
+ {
+  "name": "DSH 宿主已启动",
+  "ok": true,
+  "detail": "alive=true"
+ },
+ {
+  "name": "关闭后进程存活且托盘激活",
+  "ok": true,
+  "detail": "{\"trayActive\":true,\"windows\":0}"
+ },
+ {
+  "name": "后端在后台继续响应",
+  "ok": true
+ },
+ {
+  "name": "本地任务（DSH 宿主）后台继续",
+  "ok": true,
+  "detail": "alive=true"
+ },
+ {
+  "name": "再次启动恢复首页",
+  "ok": false,
+  "detail": "reopened=null all=[\"http://127.0.0.1:23523/#/work/cmx897rhj0001gdhgcza5at40\"]"
+ },
+ {
+  "name": "退出后清理完整（无孤儿宿主）",
+  "ok": true,
+  "detail": "alive=false"
+ }
+]

@@ -1,0 +1,26 @@
+[
+ {
+  "name": "桌面默认进入 ZEUS 首页",
+  "ok": true
+ },
+ {
+  "name": "目录卡片渲染",
+  "ok": true,
+  "detail": "cards=7"
+ },
+ {
+  "name": "新工作默认开独立窗口",
+  "ok": true,
+  "detail": "windows=2"
+ },
+ {
+  "name": "工作视图附着到新窗口",
+  "ok": true,
+  "detail": "views=[{\"id\":2,\"title\":\"/work/cmx815ks80001gd90n8o33f19\",\"views\":1},{\"id\":1,\"title\":\"/\",\"views\":0}]"
+ },
+ {
+  "name": "执行完成",
+  "ok": false,
+  "detail": "TimeoutError: locator.click: Timeout 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: '＋新开' })\u001b[22m\n"
+ }
+]

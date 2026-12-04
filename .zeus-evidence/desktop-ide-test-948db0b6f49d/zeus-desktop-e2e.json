@@ -1,0 +1,55 @@
+[
+ {
+  "name": "桌面默认进入 ZEUS 首页",
+  "ok": true
+ },
+ {
+  "name": "目录卡片渲染",
+  "ok": true,
+  "detail": "cards=7"
+ },
+ {
+  "name": "新工作默认开独立窗口",
+  "ok": true,
+  "detail": "windows=2"
+ },
+ {
+  "name": "工作视图附着到新窗口",
+  "ok": true,
+  "detail": "views=[{\"id\":2,\"title\":\"/work/cmx811rod0001gde089o1x2ea\",\"views\":1},{\"id\":1,\"title\":\"/\",\"views\":0}]"
+ },
+ {
+  "name": "同窗口第二工作并行",
+  "ok": true,
+  "detail": "views=[{\"id\":2,\"title\":\"/work/cmx811rod0001gde089o1x2ea\",\"views\":2},{\"id\":1,\"title\":\"/\",\"views\":0}]"
+ },
+ {
+  "name": "多工作时显示标签区",
+  "ok": true
+ },
+ {
+  "name": "工作间存储分区隔离",
+  "ok": true,
+  "detail": "C:\\Users\\lauze\\AppData\\Local\\Poros\\ide-test-948db0b6f49d\\desktop-browser\\Partitions\\work-cmx811rod0001gde089o1x2ea | C:\\Users\\lauze\\AppData\\Local\\Poros\\ide-test-948db0b6f49d\\desktop-browser\\Partitions\\work-cmx811uhy0003gde0d30c3w00"
+ },
+ {
+  "name": "拆分为独立窗口",
+  "ok": true,
+  "detail": "2→3"
+ },
+ {
+  "name": "关闭工作视图",
+  "ok": true,
+  "detail": "views=[{\"id\":3,\"title\":\"/work/cmx811rod0001gde089o1x2ea\",\"views\":1},{\"id\":2,\"title\":\"/home\",\"views\":1},{\"id\":1,\"title\":\"/\",\"views\":0}]"
+ },
+ {
+  "name": "关闭后最近工作保留",
+  "ok": false,
+  "detail": "最近 0 条"
+ },
+ {
+  "name": "桌面壳页面错误",
+  "ok": true,
+  "detail": "0 条"
+ }
+]

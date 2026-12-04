@@ -1,0 +1,33 @@
+{
+  "scope": "Actual Windows Electron IDE; direct source fixture, no model or supplier invocation",
+  "executablePath": "C:\\Users\\lauze\\AppData\\Local\\Programs\\PorosIDE\\Poros.exe",
+  "native": {
+    "packaged": true,
+    "windows": 1,
+    "visible": false,
+    "contextIsolation": true,
+    "sandbox": true,
+    "nodeIntegration": false
+  },
+  "embedded": {
+    "electron": "45.5.0",
+    "node": "24.22.3"
+  },
+  "repeatedNativeLaunchReusesWindow": true,
+  "uiInteraction": "Actual DOM events in a hidden native window; no OS mouse control",
+  "autoLogin": true,
+  "settingsForms": 4,
+  "actualIsolatedCompile": true,
+  "actualPreviewInput": 7,
+  "actualPreviewResult": 21,
+  "mobileAndPcPreview": true,
+  "previewWidths": {
+    "pc": 729,
+    "mobile": 388
+  },
+  "independentAgentPackagingAvailable": true,
+  "actualAgentInstaller": null,
+  "ownedApiStoppedOnExit": true,
+  "existingUserServicePreserved": true,
+  "pageErrors": []
+}

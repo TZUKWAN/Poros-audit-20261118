@@ -1,0 +1,44 @@
+[
+ {
+  "name": "添加 MCP（写入档案 patch）",
+  "ok": true,
+  "detail": "已写入 ZEUS 档案；宿主重启后由 DSH 原生 MCP 客户端装载"
+ },
+ {
+  "name": "列表读回含新增条目",
+  "ok": true,
+  "detail": "transport=stdio command=C:\\Program Files\\nodejs\\node.exe"
+ },
+ {
+  "name": "MCP 真实握手（initialize）",
+  "ok": true,
+  "detail": "initialize 握手成功 server=zeus-demo-mcp 0.1.0"
+ },
+ {
+  "name": "tools/list 真实工具清单",
+  "ok": true,
+  "detail": "发现 1 个工具；调用 已验证（20+22=42） — demo_add"
+ },
+ {
+  "name": "真实调用工具并验证结果",
+  "ok": true,
+  "detail": "发现 1 个工具；调用 已验证（20+22=42）"
+ },
+ {
+  "name": "设置页 MCP 列表渲染",
+  "ok": true
+ },
+ {
+  "name": "设置页真实握手结果展示",
+  "ok": true
+ },
+ {
+  "name": "移除 MCP",
+  "ok": true,
+  "detail": "HTTP 200 {\"ok\":true}"
+ },
+ {
+  "name": "移除后列表还原",
+  "ok": true
+ }
+]
